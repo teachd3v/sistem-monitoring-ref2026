@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 import { ROLE_LABELS, type Permission } from '@/server/auth/permissions';
 import { apiPost, SESSION_EXPIRED_EVENT } from '@/lib/api';
-import { useSessionState, type AuthInfo } from '@/lib/session';
+import { useSessionState } from '@/lib/session';
 import { ChangePasswordForm } from './ChangePasswordForm';
 import { Alert, Button, LoadingBlock, cx } from './ui';
 
@@ -19,16 +19,9 @@ export const NAV_ITEMS: { href: string; label: string; permission: Permission | 
   { href: '/pengguna', label: 'Pengguna', permission: 'users:manage' },
 ];
 
-// Masa peralihan: pengguna yang masuk lewat Cloudflare Access keluar lewat Access.
-const ACCESS_LOGOUT_URL = '/cdn-cgi/access/logout';
-
 const loginUrl = () => `/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`;
 
-async function logout(method: AuthInfo['method'] | null) {
-  if (method === 'access') {
-    window.location.assign(ACCESS_LOGOUT_URL);
-    return;
-  }
+async function logout() {
   // Cookie tetap dihapus server walau request gagal di tengah jalan; halaman login tetap dibuka.
   await apiPost('/api/auth/logout', {}).catch(() => undefined);
   window.location.replace('/login');
@@ -55,7 +48,6 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const items = state.status === 'ready' ? NAV_ITEMS.filter(item => !item.permission || state.permissions.includes(item.permission)) : [];
   const signedIn = state.status === 'ready' || state.status === 'password_change' ? state : null;
-  const authMethod = signedIn?.auth.method ?? null;
   const isActive = (href: string) => (href === '/' ? pathname === '/' : pathname.startsWith(href));
 
   return (
@@ -114,7 +106,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             {signedIn && (
               <button
                 type="button"
-                onClick={() => logout(authMethod)}
+                onClick={() => logout()}
                 className={cx(
                   'min-h-11 rounded-md px-3 text-sm font-medium text-emerald-50 hover:bg-emerald-700',
                   state.status === 'ready' && 'hidden xl:block',
@@ -163,7 +155,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 </Link>
               </li>
               <li>
-                <button type="button" onClick={() => logout(authMethod)} className="block min-h-11 w-full rounded-md px-3 py-2.5 text-left hover:bg-emerald-700">
+                <button type="button" onClick={() => logout()} className="block min-h-11 w-full rounded-md px-3 py-2.5 text-left hover:bg-emerald-700">
                   Keluar
                 </button>
               </li>
@@ -194,7 +186,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             </Alert>
             <div className="flex gap-2">
               {!sessionExpired && <Button onClick={reload}>Coba lagi</Button>}
-              <Button tone="ghost" onClick={() => logout(null)}>
+              <Button tone="ghost" onClick={() => logout()}>
                 Login dengan akun lain
               </Button>
             </div>

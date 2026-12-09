@@ -3,8 +3,8 @@ import { AppError } from './errors';
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 /**
- * Cookie login Access ikut terkirim otomatis, jadi request yang mengubah data
- * wajib berasal dari origin aplikasi ini sendiri (perlindungan CSRF).
+ * Cookie sesi ikut terkirim otomatis, jadi request yang mengubah data wajib berasal
+ * dari origin aplikasi ini sendiri (perlindungan CSRF, di samping SameSite=Strict).
  */
 export function assertSameOrigin(request: Request) {
   if (SAFE_METHODS.has(request.method)) return;

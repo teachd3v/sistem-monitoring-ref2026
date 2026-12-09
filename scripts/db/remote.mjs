@@ -4,6 +4,8 @@
 //   node scripts/db/remote.mjs upload <bucket> [dir]         -> upload file R2 dari hasil impor
 //   node scripts/db/remote.mjs user <database-id> <email> <admin|validator|finance|viewer> [kode-organ|-] [nama]
 //   node scripts/db/remote.mjs users <database-id>           -> daftar pengguna
+//   node scripts/db/remote.mjs password <database-id> <email> -> kata sandi sementara (admin pertama,
+//                                                               atau admin lupa sandi tanpa admin lain)
 //
 // Skema dipasang terpisah: npx cf d1 migrations apply <database-id> --dir db/migrations
 
@@ -12,6 +14,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { resolveFromRoot } from '../legacy-import/lib.mjs';
+import { generateTemporaryPassword, hashPassword } from '../../src/server/auth/password.ts';
 import { splitSql } from './sql.mjs';
 
 const CF_BIN = resolveFromRoot('node_modules/cf/bin/cf');
@@ -116,14 +119,41 @@ function users(databaseId) {
   for (const [email, role, organ, name, active] of rows) console.log(`${email}\t${role}\t${organ ?? '-'}\t${name}${active ? '' : '\t(nonaktif)'}`);
 }
 
-const commands = { seed, upload, user, users };
+/**
+ * Jalan keluar kalau tidak ada admin yang bisa login. Kata sandi hanya dicetak sekali di
+ * terminal; semua sesi pengguna itu dicabut dan ia wajib mengganti kata sandi saat login.
+ */
+async function password(databaseId, email) {
+  if (!databaseId || !email) throw new Error('Pakai: password <database-id> <email>');
+  const normalized = email.trim().toLowerCase();
+  const [row] = query(databaseId, 'SELECT id FROM users WHERE email = ? AND is_active = 1', [normalized]).rows;
+  if (!row) throw new Error(`Pengguna aktif dengan email ${normalized} tidak ditemukan.`);
+  const temporary = generateTemporaryPassword();
+  const now = new Date().toISOString();
+  query(databaseId, 'UPDATE users SET password_hash = ?, must_change_password = 1, password_changed_at = ? WHERE id = ?', [
+    await hashPassword(temporary),
+    now,
+    row[0],
+  ]);
+  query(databaseId, 'DELETE FROM sessions WHERE user_id = ?', [row[0]]);
+  query(
+    databaseId,
+    `INSERT INTO audit_log (id, user_id, action, entity_type, entity_id, details, created_at)
+     VALUES (?, NULL, 'auth.password_reset', 'user', ?, '{"via":"script"}', ?)`,
+    [crypto.randomUUID(), row[0], now],
+  );
+  console.log(`Kata sandi sementara ${normalized}: ${temporary}
+Hanya tampil sekali; wajib diganti saat login pertama.`);
+}
+
+const commands = { seed, upload, user, users, password };
 const [command, ...args] = process.argv.slice(2);
 if (!commands[command]) {
-  console.error('Pakai: node scripts/db/remote.mjs <seed|upload|user|users> [argumen]');
+  console.error('Pakai: node scripts/db/remote.mjs <seed|upload|user|users|password> [argumen]');
   process.exit(1);
 }
 try {
-  commands[command](...args);
+  await commands[command](...args);
 } catch (error) {
   console.error(error.message);
   process.exit(1);

@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ROLE_LABELS, ROLES, type Role } from '@/server/auth/permissions';
 import type { ManagedUser } from '@/server/repositories/users';
@@ -238,6 +239,24 @@ export function UserDialog({
           </div>
         )}
 
+        {isSelf && user && (
+          <section aria-labelledby="own-password-heading" className="space-y-3 border-t border-slate-200 pt-4">
+            <h3 id="own-password-heading" className="text-sm font-semibold text-slate-900">
+              Kata sandi
+            </h3>
+            <p className="text-sm text-slate-600">
+              {user.hasPassword
+                ? 'Kata sandi akunmu sendiri diganti di halaman Akun, supaya hanya kamu yang tahu.'
+                : 'Kamu belum punya kata sandi. Buat sendiri di halaman Akun, supaya hanya kamu yang tahu.'}
+            </p>
+            <Link
+              href="/akun"
+              className="inline-flex min-h-11 items-center rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-800 hover:bg-slate-50"
+            >
+              {user.hasPassword ? 'Ganti kata sandi di Akun' : 'Buat kata sandi di Akun'}
+            </Link>
+          </section>
+        )}
         {user && !isSelf && user.email && user.isActive && <TemporaryPasswordSection user={user} onIssued={() => onPasswordIssued?.()} />}
         {user && !isSelf && (!user.email || !user.isActive) && (
           <p className="border-t border-slate-200 pt-4 text-sm text-slate-600">

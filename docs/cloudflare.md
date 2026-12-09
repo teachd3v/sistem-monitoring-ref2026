@@ -7,7 +7,7 @@ Aplikasi sudah dipindah dari Vercel + Supabase ke Cloudflare:
 | Runtime | Next.js di Vercel | [vinext](https://github.com/cloudflare/vinext) (Next.js API di atas Vite) di Cloudflare Workers |
 | Database | Supabase Postgres | D1 (`DB`), skema di `db/migrations/` |
 | File | Supabase Storage | R2 (`FILES`), dilayani lewat `/api/files/...` di balik login |
-| Login | Username/password bersama | Cloudflare Access (email) + peran di tabel `users` |
+| Login | Username/password bersama | Email + kata sandi per orang (`/login`) + peran di tabel `users` |
 | Konfigurasi | `.env` | `cloudflare.config.ts` (CLI `cf`) |
 
 Paket `next` tidak dipasang: import `next/link`, `next/navigation`, dan `next/font` disediakan vinext
@@ -54,7 +54,8 @@ DEV_AUTH_EMAIL=dev.admin@example.test
 
 Ganti email lalu restart `npm run dev` untuk mencoba peran lain, misalnya viewer:
 `npm run db:local:user -- viewer@example.test viewer SMART "Viewer SMART"`.
-Bypass ini hanya aktif saat `vite dev`; build produksi selalu mewajibkan token Cloudflare Access.
+Bypass ini hanya aktif saat `vite dev`; build produksi selalu mewajibkan login dengan kata sandi.
+Untuk mencoba halaman `/login` di lokal, kosongkan `DEV_AUTH_EMAIL` lalu restart `npm run dev`.
 
 Data lokal tersimpan di `.cloudflare/state/` (di-ignore git). Untuk mulai ulang:
 `npm run db:local:reset`, lalu migrate & seed lagi.
@@ -78,7 +79,7 @@ request dan push ke `main`, memakai Node 24.
 
 ```
 src/server/
-  auth/          verifikasi JWT Cloudflare Access, pencocokan user, peran & izin
+  auth/          hash kata sandi, token & cookie sesi, peran & izin
   repositories/  query SQL ke D1 (tanpa logika bisnis)
   services/      aturan bisnis: dashboard, validasi & edit transaksi, upload rekening koran,
                  laporan event/kemitraan, ekspor, cek akses per organ
@@ -136,20 +137,28 @@ dan hanya dipakai saat deploy; `vite dev` tetap memakai database lokal.
 Deploy ulang (setelah `npx cf auth login`):
 
 ```sh
-ACCESS_TEAM_DOMAIN=https://<tim>.cloudflareaccess.com ACCESS_AUD=<aud> npm run deploy
+npm run deploy
 ```
 
-Kedua nilai itu ada di aplikasi Access "Monitoring REF" (Zero Trust → Access → Applications).
-Deploy tanpa keduanya membuat semua request ditolak, jadi aman tapi aplikasi tidak bisa dipakai.
+## Login
 
-Access memakai login kode email (One-time PIN) dan mengizinkan semua email. Penjaganya ada di
-aplikasi: email yang tidak ada atau nonaktif di tabel `users` ditolak dengan 403.
+- Setiap orang login di `/login` dengan email dan kata sandinya sendiri. Kata sandi di-hash
+  PBKDF2-SHA256 (jumlah iterasi tersimpan di hash, jadi bisa dinaikkan tanpa memutus login lama).
+- Sesi: token acak di cookie `__Host-monitoring_sesi` (HttpOnly, Secure, SameSite=Strict), berlaku
+  30 hari dan diperpanjang selama dipakai. D1 hanya menyimpan SHA-256 token di tabel `sessions`.
+- Salah 5 kali per email atau 20 kali per IP dalam 15 menit: login dikunci sampai jendela itu lewat.
+- Admin membuat kata sandi sementara di `/pengguna` → Ubah (tampil sekali). Pengguna wajib
+  menggantinya saat login pertama. Kata sandi sendiri diganti di `/akun`.
+- Lupa kata sandi: minta admin membuat kata sandi sementara baru.
+- Sesi dicabut saat logout, ganti kata sandi, reset oleh admin, akun dinonaktifkan, atau email diubah.
 
-Pengguna sehari-hari dikelola admin di halaman `/pengguna`. Lewat skrip (misalnya untuk admin pertama):
+Pengguna sehari-hari dikelola admin di halaman `/pengguna`. Lewat skrip, untuk admin pertama atau
+kalau tidak ada admin yang bisa login:
 
 ```sh
 node scripts/db/remote.mjs users <DATABASE_ID>
 node scripts/db/remote.mjs user <DATABASE_ID> <email> <admin|validator|finance|viewer> [kode-organ|-] [nama]
+node scripts/db/remote.mjs password <DATABASE_ID> <email>   # cetak kata sandi sementara sekali
 ```
 
 Menyiapkan dari nol untuk akun lain:
@@ -158,8 +167,7 @@ Menyiapkan dari nol untuk akun lain:
    `npx cf r2 buckets create --name monitoring-ref-files --location-hint apac`; ganti ID D1 di config.
 2. `npx cf d1 migrations apply <DATABASE_ID> --dir db/migrations`
 3. `node scripts/db/remote.mjs seed <DATABASE_ID>` lalu `node scripts/db/remote.mjs upload monitoring-ref-files`
-4. Aktifkan login One-time PIN dan buat aplikasi Access dengan tujuan Worker `monitoring-ref`.
-5. Deploy dengan nilai Access di atas, lalu daftarkan admin.
+4. `npm run deploy`, daftarkan admin dengan `user`, lalu buat kata sandinya dengan `password`.
 
 Catatan D1: satu statement maksimal 100 KB, dan pola `LIKE`/`GLOB` maksimal 50 byte
 (itu sebabnya pencarian dibatasi 40 karakter).

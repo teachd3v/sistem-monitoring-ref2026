@@ -34,8 +34,8 @@ export function errorResponse(error: unknown) {
 }
 
 /**
- * Bungkus route handler: autentikasi (sesi kata sandi, atau Cloudflare Access selama
- * masa peralihan), lalu ubah error menjadi respons JSON yang konsisten. Pengguna dengan
+ * Bungkus route handler: autentikasi lewat sesi kata sandi, lalu ubah error menjadi
+ * respons JSON yang konsisten. Pengguna dengan
  * kata sandi sementara hanya boleh memanggil route yang mengizinkannya.
  */
 export function authed<P = Record<string, string>>(
