@@ -57,3 +57,14 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Data backup (data keuangan, jangan di-commit)
+backup-ramadan-2026/
+
+# Hasil impor data lama (berisi data donatur)
+migration-out/
+.vinext/
+.cloudflare/
+
+# Variabel dev lokal Workers
+.dev.vars*

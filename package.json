@@ -3,32 +3,54 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
-    "start": "next start",
-    "lint": "eslint"
+    "dev": "vite dev --port 3001",
+    "build": "vite build",
+    "preview": "vite preview",
+    "deploy": "vinext-cloudflare deploy",
+    "test": "vitest run",
+    "lint": "eslint",
+    "db:local:migrate": "node scripts/db/local.mjs migrate",
+    "db:local:seed": "node scripts/db/local.mjs seed",
+    "db:local:reset": "node scripts/db/local.mjs reset",
+    "db:local:user": "node scripts/db/local.mjs user",
+    "legacy:import": "node scripts/legacy-import/import-legacy.mjs",
+    "legacy:verify": "node scripts/legacy-import/verify.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.97.0",
+    "@vinext/cloudflare": "^1.5.1",
     "browser-image-compression": "^2.0.2",
     "csv-parse": "^6.1.0",
     "date-fns": "^4.1.0",
     "html2canvas": "^1.4.1",
+    "jose": "^6.3.0",
     "jspdf": "^4.2.0",
     "next": "16.1.6",
-    "react": "19.2.3",
-    "react-dom": "19.2.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-server-dom-webpack": "^19.3.1",
     "recharts": "^3.7.0",
+    "vinext": "^1.4.8",
     "xlsx": "^0.18.5"
   },
   "devDependencies": {
+    "@cloudflare/vite-plugin": "^2.0.0-rc.10",
     "@tailwindcss/postcss": "^4",
-    "@types/node": "^20",
+    "@types/node": "^24.19.4",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@vitejs/plugin-react": "^6.3.1",
+    "@vitejs/plugin-rsc": "^0.5.41",
+    "adm-zip": "^0.6.1",
+    "cf": "^1.0.0-rc.9",
     "eslint": "^9",
     "eslint-config-next": "16.1.6",
+    "heic-convert": "^2.1.0",
+    "sharp": "^0.35.6",
     "tailwindcss": "^4",
-    "typescript": "^5"
-  }
+    "typescript": "^5",
+    "vite": "^8.3.0",
+    "vitest": "^5.1.2"
+  },
+  "type": "module"
 }

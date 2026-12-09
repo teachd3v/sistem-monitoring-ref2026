@@ -1,0 +1,18 @@
+import { AppError } from './errors';
+
+const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+
+/**
+ * Cookie login Access ikut terkirim otomatis, jadi request yang mengubah data
+ * wajib berasal dari origin aplikasi ini sendiri (perlindungan CSRF).
+ */
+export function assertSameOrigin(request: Request) {
+  if (SAFE_METHODS.has(request.method)) return;
+  const origin = request.headers.get('origin');
+  if (!origin || origin !== new URL(request.url).origin) {
+    throw new AppError('forbidden', 'Permintaan ditolak karena tidak berasal dari aplikasi ini.');
+  }
+  if (!request.headers.get('content-type')?.toLowerCase().startsWith('application/json')) {
+    throw new AppError('invalid_input', 'Body request harus JSON (Content-Type: application/json).');
+  }
+}
