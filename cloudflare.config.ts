@@ -36,7 +36,10 @@ export default defineConfig({
       },
       env: {
         ASSETS: bindings.assets(),
-        DB: bindings.d1({ name: "monitoring-ref" }),
+        // ID hanya untuk deploy; dev lokal tetap memakai database lokal yang sudah berisi data.
+        DB: bindings.d1(
+          ctx.mode === "development" ? { name: "monitoring-ref" } : { name: "monitoring-ref", id: "3fc5f58a-f64d-4986-bd27-b6663834c99a" },
+        ),
         FILES: bindings.r2({ name: "monitoring-ref-files" }),
         ACCESS_TEAM_DOMAIN: bindings.text(accessTeamDomain),
         ACCESS_AUD: bindings.text(accessAud),

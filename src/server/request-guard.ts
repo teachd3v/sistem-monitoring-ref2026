@@ -12,7 +12,8 @@ export function assertSameOrigin(request: Request) {
   if (!origin || origin !== new URL(request.url).origin) {
     throw new AppError('forbidden', 'Permintaan ditolak karena tidak berasal dari aplikasi ini.');
   }
-  if (!request.headers.get('content-type')?.toLowerCase().startsWith('application/json')) {
-    throw new AppError('invalid_input', 'Body request harus JSON (Content-Type: application/json).');
+  const contentType = request.headers.get('content-type')?.toLowerCase() ?? '';
+  if (!contentType.startsWith('application/json') && !contentType.startsWith('multipart/form-data')) {
+    throw new AppError('invalid_input', 'Body request harus JSON atau multipart/form-data.');
   }
 }

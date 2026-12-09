@@ -69,3 +69,8 @@ export async function listPeriodTargets(db: D1Database, periodId: string): Promi
     cumulativeTarget: row.cumulative_target,
   }));
 }
+
+export async function findPeriodById(db: D1Database, id: string): Promise<Period | null> {
+  const row = await db.prepare(`SELECT ${PERIOD_COLUMNS} FROM periods WHERE id = ?`).bind(id).first<PeriodRow>();
+  return row ? toPeriod(row) : null;
+}

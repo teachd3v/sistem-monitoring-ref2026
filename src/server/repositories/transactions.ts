@@ -133,6 +133,115 @@ export async function findTransaction(
   return row ? { ...toItem(row), periodId: row.period_id } : null;
 }
 
+/** FT Number yang sudah ada di database (lintas periode, karena kolomnya UNIQUE). */
+export async function existingFtNumbers(db: D1Database, ftNumbers: string[]): Promise<Set<string>> {
+  const found = new Set<string>();
+  // D1 membatasi 100 parameter per statement.
+  const chunks: string[][] = [];
+  for (let i = 0; i < ftNumbers.length; i += 90) chunks.push(ftNumbers.slice(i, i + 90));
+  if (chunks.length === 0) return found;
+  const results = await db.batch(
+    chunks.map(chunk =>
+      db.prepare(`SELECT ft_number FROM transactions WHERE ft_number IN (${chunk.map(() => '?').join(', ')})`).bind(...chunk),
+    ),
+  );
+  for (const result of results) {
+    for (const row of result.results as { ft_number: string }[]) found.add(row.ft_number);
+  }
+  return found;
+}
+
+export interface NewTransaction {
+  id: string;
+  periodId: string;
+  ftNumber: string;
+  transactedAt: string;
+  donorName: string;
+  description: string;
+  amount: number;
+  sourceOrganId: string;
+  campaignId: string | null;
+  programOrganId: string | null;
+  donationTypeCode: string | null;
+  donorType: string | null;
+  category: string | null;
+  method: string | null;
+  uniqueCode: string | null;
+  createdBy: string;
+  now: string;
+}
+
+const INSERT_COLUMNS = [
+  'id', 'period_id', 'ft_number', 'transacted_at', 'donor_name', 'description', 'amount',
+  'source_organ_id', 'campaign_id', 'program_organ_id', 'donation_type_code', 'donor_type',
+  'category', 'method', 'unique_code', 'status', 'created_by', 'created_at', 'updated_at',
+] as const;
+// 19 kolom × 5 baris = 95 parameter, di bawah batas 100 parameter D1.
+const ROWS_PER_INSERT = 5;
+
+/** Simpan hasil upload rekening koran beserta satu entri audit, dalam satu transaksi. */
+export async function insertImportedTransactions(
+  db: D1Database,
+  rows: NewTransaction[],
+  audit: { id: string; userId: string; details: Record<string, unknown>; now: string },
+) {
+  const placeholders = `(${INSERT_COLUMNS.map(() => '?').join(', ')})`;
+  const statements: D1PreparedStatement[] = [];
+  for (let i = 0; i < rows.length; i += ROWS_PER_INSERT) {
+    const chunk = rows.slice(i, i + ROWS_PER_INSERT);
+    statements.push(
+      db
+        .prepare(`INSERT INTO transactions (${INSERT_COLUMNS.join(', ')}) VALUES ${chunk.map(() => placeholders).join(', ')}`)
+        .bind(
+          ...chunk.flatMap(row => [
+            row.id, row.periodId, row.ftNumber, row.transactedAt, row.donorName, row.description, row.amount,
+            row.sourceOrganId, row.campaignId, row.programOrganId, row.donationTypeCode, row.donorType,
+            row.category, row.method, row.uniqueCode, 'pending', row.createdBy, row.now, row.now,
+          ]),
+        ),
+    );
+  }
+  statements.push(
+    db
+      .prepare(
+        `INSERT INTO audit_log (id, user_id, action, entity_type, entity_id, details, created_at)
+         VALUES (?, ?, 'transaction.import', 'transaction_batch', ?, ?, ?)`,
+      )
+      .bind(audit.id, audit.userId, audit.id, JSON.stringify(audit.details), audit.now),
+  );
+  await db.batch(statements);
+}
+
+export interface TransactionEdit {
+  id: string;
+  expectedUpdatedAt: string;
+  transactedAt: string;
+  donorName: string;
+  description: string;
+  amount: number;
+  now: string;
+  audit: { id: string; userId: string; details: Record<string, unknown> };
+}
+
+/** Koreksi data mutasi (bukan tag). Hanya untuk transaksi yang belum final. */
+export async function applyTransactionEdit(db: D1Database, edit: TransactionEdit): Promise<boolean> {
+  const [update] = await db.batch([
+    db
+      .prepare(
+        `UPDATE transactions SET transacted_at = ?, donor_name = ?, description = ?, amount = ?, updated_at = ?
+         WHERE id = ? AND updated_at = ? AND status IN ('pending', 'review')`,
+      )
+      .bind(edit.transactedAt, edit.donorName, edit.description, edit.amount, edit.now, edit.id, edit.expectedUpdatedAt),
+    db
+      .prepare(
+        `INSERT INTO audit_log (id, user_id, action, entity_type, entity_id, details, created_at)
+         SELECT ?, ?, 'transaction.edit', 'transaction', ?, ?, ? WHERE changes() = 1`,
+      )
+      .bind(edit.audit.id, edit.audit.userId, edit.id, JSON.stringify(edit.audit.details), edit.now),
+  ]);
+  return update.meta.changes === 1;
+}
+
 /** Kolom yang boleh diubah saat perpindahan status. */
 export interface StatusChange {
   status: TransactionStatus;

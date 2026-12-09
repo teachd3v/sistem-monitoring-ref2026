@@ -23,9 +23,13 @@ class Statement {
     return this.prepared().columns().length > 0;
   }
 
-  async all<T>() {
+  allSync<T>() {
     const results = this.prepared().all(...this.params) as T[];
     return { results, success: true, meta: { changes: 0 } };
+  }
+
+  async all<T>() {
+    return this.allSync<T>();
   }
 
   async first<T>(column?: string) {
@@ -34,9 +38,13 @@ class Statement {
     return row as T | null;
   }
 
-  async run() {
+  runSync() {
     const result = this.prepared().run(...this.params);
     return { results: [], success: true, meta: { changes: Number(result.changes) } };
+  }
+
+  async run() {
+    return this.runSync();
   }
 }
 
@@ -53,11 +61,12 @@ export class TestD1 {
   }
 
   async batch(statements: Statement[]) {
+    // Sinkron dari BEGIN sampai COMMIT supaya batch lain (Promise.all) tidak menyela.
     this.sqlite.exec('BEGIN');
     try {
       const results = [];
       for (const statement of statements) {
-        results.push(statement.returnsRows() ? await statement.all() : await statement.run());
+        results.push(statement.returnsRows() ? statement.allSync() : statement.runSync());
       }
       this.sqlite.exec('COMMIT');
       return results;
