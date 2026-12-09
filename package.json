@@ -9,6 +9,7 @@
     "deploy": "vinext-cloudflare deploy",
     "test": "vitest run",
     "lint": "eslint",
+    "typecheck": "cf workers types && tsc --noEmit",
     "db:local:migrate": "node scripts/db/local.mjs migrate",
     "db:local:seed": "node scripts/db/local.mjs seed",
     "db:local:reset": "node scripts/db/local.mjs reset",

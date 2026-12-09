@@ -64,12 +64,15 @@ Data lokal tersimpan di `.cloudflare/state/` (di-ignore git). Untuk mulai ulang:
 ```sh
 npm test          # vitest
 npm run lint      # eslint: typescript-eslint, react-hooks, jsx-a11y
-npx tsc --noEmit
+npm run typecheck # buat tipe binding dari cloudflare.config.ts, lalu tsc
 npm run build
 ```
 
 Tes memakai data contoh fiktif di `tests/support/fixture.ts` dan D1 tiruan di atas `node:sqlite`,
 jadi tidak butuh backup maupun akun Cloudflare.
+
+GitHub Actions (`.github/workflows/ci.yml`) menjalankan lint, typecheck, dan tes di setiap pull
+request dan push ke `main`, memakai Node 24.
 
 ## Struktur server
 
