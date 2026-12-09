@@ -41,6 +41,8 @@ export default defineConfig({
           ctx.mode === "development" ? { name: "monitoring-ref" } : { name: "monitoring-ref", id: "3fc5f58a-f64d-4986-bd27-b6663834c99a" },
         ),
         FILES: bindings.r2({ name: "monitoring-ref-files" }),
+        // Membuat foto mini lampiran (paket Free: 5.000 transformasi unik per bulan).
+        IMAGES: bindings.images(),
         ACCESS_TEAM_DOMAIN: bindings.text(accessTeamDomain),
         ACCESS_AUD: bindings.text(accessAud),
         ...(ctx.mode === "development" ? { DEV_AUTH_EMAIL: bindings.text(devAuthEmail()) } : {}),

@@ -18,10 +18,18 @@ export class ApiError extends Error {
   }
 }
 
+/** Dikirim ke `window` setiap kali server menjawab 401; AppShell menampilkan banner login ulang. */
+export const SESSION_EXPIRED_EVENT = 'monitoring:session-expired';
+
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   let response: Response;
+  // Tanpa header ini, Cloudflare Access menjawab sesi habis dengan redirect ke halaman login
+  // di domain lain. Browser memblokirnya dan error-nya tampak seperti koneksi putus.
+  // Dengan header ini Access menjawab 401, sehingga pesan "sesi habis" yang tampil.
+  const headers = new Headers(init.headers);
+  headers.set('x-requested-with', 'XMLHttpRequest');
   try {
-    response = await fetch(path, { ...init, credentials: 'same-origin' });
+    response = await fetch(path, { ...init, headers, credentials: 'same-origin' });
   } catch {
     throw new ApiError(0, 'network', 'Tidak bisa terhubung ke server. Periksa koneksi internet lalu coba lagi.');
   }
@@ -31,6 +39,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 
   const error = (body as { error?: { code?: string; message?: string; fields?: Record<string, string> } } | null)?.error;
   if (response.status === 401) {
+    window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
     throw new ApiError(401, 'unauthenticated', 'Sesi login sudah habis. Muat ulang halaman untuk login lagi.');
   }
   throw new ApiError(

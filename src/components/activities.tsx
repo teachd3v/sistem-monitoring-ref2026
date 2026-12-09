@@ -69,9 +69,9 @@ function AttachmentCell({ title, files }: { title: string; files: AttachmentItem
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="group flex items-center gap-2 rounded-md text-left text-sm font-medium text-emerald-800 focus-visible:outline-2 focus-visible:outline-emerald-700"
+        className="group flex min-h-11 items-center gap-2 rounded-md text-left text-sm font-medium text-emerald-800 focus-visible:outline-2 focus-visible:outline-emerald-700"
       >
-        {cover && <img src={fileUrl(cover.key)} alt="" loading="lazy" className="size-10 rounded object-cover ring-1 ring-slate-200" />}
+        {cover && <img src={`${fileUrl(cover.key)}?size=thumb`} alt="" loading="lazy" width={40} height={40} className="size-10 rounded object-cover ring-1 ring-slate-200" />}
         <span className="underline group-hover:no-underline">Lihat {files.length} lampiran</span>
       </button>
       {open && <AttachmentViewer title={title} files={files} onClose={() => setOpen(false)} />}

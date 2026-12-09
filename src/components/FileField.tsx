@@ -93,7 +93,7 @@ export function FileField({
           void add(event.target.files);
           event.target.value = '';
         }}
-        className="rounded-lg border border-slate-300 bg-white text-sm file:mr-3 file:border-0 file:bg-slate-100 file:px-4 file:py-2 file:font-semibold"
+        className="min-h-11 rounded-lg border border-slate-300 bg-white text-sm file:mr-3 file:min-h-11 file:border-0 file:bg-slate-100 file:px-4 file:py-2 file:font-semibold"
       />
       <p id={`${id}-hint`} className="text-xs text-slate-600">
         {hint} Maksimal {MAX_FILES_PER_KIND} berkas, masing-masing 10 MB.

@@ -97,7 +97,7 @@ export default function UsersPage() {
               aria-pressed={status === tab.value}
               onClick={() => setStatus(tab.value)}
               className={cx(
-                'rounded-full border px-4 py-1.5 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700',
+                'min-h-11 rounded-full border px-4 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700',
                 status === tab.value ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-300 text-slate-700 hover:bg-slate-50',
               )}
             >

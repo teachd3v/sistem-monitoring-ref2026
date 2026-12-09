@@ -43,7 +43,8 @@ export function Button({
       // Saat proses, klik berikutnya diabaikan tanpa membuat tombol tampak mati.
       onClick={busy ? event => event.preventDefault() : onClick}
       className={cx(
-        'inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border px-4 py-2 text-sm font-semibold transition-colors',
+        // Tinggi minimal 44 px supaya mudah disentuh di HP.
+        'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border px-4 py-2 text-sm font-semibold transition-colors',
         'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700',
         'disabled:cursor-not-allowed disabled:opacity-60',
         BUTTON_TONES[tone],
@@ -99,7 +100,7 @@ function FieldFrame({ id, label, hint, error, required, markOptional = true, chi
 }
 
 const CONTROL =
-  'w-full rounded-lg border bg-white px-3 py-2 text-sm text-slate-900 shadow-xs placeholder:text-slate-400 ' +
+  'min-h-11 w-full rounded-lg border bg-white px-3 py-2 text-sm text-slate-900 shadow-xs placeholder:text-slate-500 ' +
   'focus:outline-2 focus:outline-offset-1 focus:outline-emerald-700';
 
 function describedBy(id: string, hint: unknown, error: unknown) {
@@ -383,7 +384,7 @@ export function Dialog({
             <button
               type="button"
               onClick={onClose}
-              className="rounded-md p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-emerald-700"
+              className="-m-2 flex size-11 shrink-0 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-emerald-700"
             >
               <span aria-hidden className="text-xl leading-none">
                 ×
