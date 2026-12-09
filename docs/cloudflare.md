@@ -22,6 +22,7 @@ Paket `next` tidak dipasang: import `next/link`, `next/navigation`, dan `next/fo
 | `/validasi` | semua (aksi untuk validator & admin) | Daftar transaksi per status; dialog Periksa untuk validasi, edit data mutasi, tandai perlu dicek, tolak; batalkan penolakan; buka ulang (admin) |
 | `/upload` | admin, finance | Upload rekening koran CSV/XLSX: pratinjau, tebakan campaign otomatis, deteksi duplikat, lalu catat |
 | `/event`, `/kemitraan` | semua kecuali validator | Lapor event/kemitraan dengan lampiran; foto diperkecil jadi WebP di browser |
+| `/pengguna` | admin | Tambah pengguna, ubah nama/email/peran/organ, nonaktifkan atau aktifkan lagi. Admin tidak bisa mengubah peran, email, atau status akunnya sendiri |
 
 File CSV/XLSX dibaca di browser (`read-excel-file`, `csv-parse`) lalu dikirim sebagai JSON;
 server yang memvalidasi, menebak campaign, dan menyimpan. Ekspor Excel dibuat di browser
@@ -115,20 +116,47 @@ Semua endpoint butuh login. Error selalu berbentuk
 | POST | `/api/events`, `/api/partnerships` | `multipart/form-data`; berkas di isian `documentation` (dan `agreement` untuk kemitraan), maks. 10 berkas × 10 MB, total 40 MB |
 | GET | `/api/export?period=` | Semua transaksi, event, kemitraan satu periode (sesuai akses) |
 | GET | `/api/files/<key>` | Berkas dari R2 |
+| GET | `/api/users` | Semua pengguna (admin) |
+| POST | `/api/users` | `{ displayName, email, role, organId? }` (admin). Organ wajib untuk viewer, opsional untuk finance, diabaikan untuk admin/validator |
+| POST | `/api/users/:id` | `{ version, displayName, email, role, organId?, isActive }` (admin). `version` dari daftar; kalau sudah berubah, `409 conflict` |
 
 `period` kosong berarti periode aktif. `updatedAt` adalah nilai yang terakhir dilihat pengguna;
 kalau transaksi sudah diubah orang lain, respons `409 conflict` dan data tidak ditimpa.
 POST wajib berasal dari origin aplikasi sendiri dengan `Content-Type` JSON atau multipart.
 
-## Deploy (belum dijalankan)
+## Deploy
 
-1. `npx cf auth login`
-2. Buat database dan bucket, lalu isi `id` D1 di `cloudflare.config.ts`.
-3. `npx cf d1 migrations apply <DATABASE_ID> --dir db/migrations`
-4. Impor seed dan upload berkas R2 dari `migration-out/ref2026/`.
-5. Buat aplikasi Cloudflare Access untuk domain Worker, catat team domain dan AUD tag.
-6. `ACCESS_TEAM_DOMAIN=https://<tim>.cloudflareaccess.com ACCESS_AUD=<aud> npm run deploy`
-7. Daftarkan email pengguna di tabel `users`.
+Produksi berjalan di Worker `monitoring-ref` (workers.dev), D1 `monitoring-ref`, dan R2
+`monitoring-ref-files`, semuanya di region APAC. ID D1 tercantum di `cloudflare.config.ts`
+dan hanya dipakai saat deploy; `vite dev` tetap memakai database lokal.
+
+Deploy ulang (setelah `npx cf auth login`):
+
+```sh
+ACCESS_TEAM_DOMAIN=https://<tim>.cloudflareaccess.com ACCESS_AUD=<aud> npm run deploy
+```
+
+Kedua nilai itu ada di aplikasi Access "Monitoring REF" (Zero Trust → Access → Applications).
+Deploy tanpa keduanya membuat semua request ditolak, jadi aman tapi aplikasi tidak bisa dipakai.
+
+Access memakai login kode email (One-time PIN) dan mengizinkan semua email. Penjaganya ada di
+aplikasi: email yang tidak ada atau nonaktif di tabel `users` ditolak dengan 403.
+
+Pengguna sehari-hari dikelola admin di halaman `/pengguna`. Lewat skrip (misalnya untuk admin pertama):
+
+```sh
+node scripts/db/remote.mjs users <DATABASE_ID>
+node scripts/db/remote.mjs user <DATABASE_ID> <email> <admin|validator|finance|viewer> [kode-organ|-] [nama]
+```
+
+Menyiapkan dari nol untuk akun lain:
+
+1. `npx cf d1 create --name monitoring-ref --primary-location-hint apac` dan
+   `npx cf r2 buckets create --name monitoring-ref-files --location-hint apac`; ganti ID D1 di config.
+2. `npx cf d1 migrations apply <DATABASE_ID> --dir db/migrations`
+3. `node scripts/db/remote.mjs seed <DATABASE_ID>` lalu `node scripts/db/remote.mjs upload monitoring-ref-files`
+4. Aktifkan login One-time PIN dan buat aplikasi Access dengan tujuan Worker `monitoring-ref`.
+5. Deploy dengan nilai Access di atas, lalu daftarkan admin.
 
 Catatan D1: satu statement maksimal 100 KB, dan pola `LIKE`/`GLOB` maksimal 50 byte
 (itu sebabnya pencarian dibatasi 40 karakter).

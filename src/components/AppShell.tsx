@@ -14,6 +14,7 @@ export const NAV_ITEMS: { href: string; label: string; permission: Permission | 
   { href: '/upload', label: 'Upload rekening', permission: 'transactions:import' },
   { href: '/event', label: 'Lapor event', permission: 'activities:create' },
   { href: '/kemitraan', label: 'Lapor kemitraan', permission: 'activities:create' },
+  { href: '/pengguna', label: 'Pengguna', permission: 'users:manage' },
 ];
 
 // Logout Cloudflare Access menghapus sesi login di semua aplikasi tim.

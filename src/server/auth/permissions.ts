@@ -1,4 +1,5 @@
-export type Role = 'admin' | 'validator' | 'finance' | 'viewer';
+export const ROLES = ['admin', 'validator', 'finance', 'viewer'] as const;
+export type Role = (typeof ROLES)[number];
 
 export const ROLE_LABELS: Record<Role, string> = {
   admin: 'Admin',
@@ -26,7 +27,9 @@ export type Permission =
   | 'transactions:reopen'
   | 'activities:read'
   | 'activities:create'
-  | 'files:read';
+  | 'files:read'
+  /** Tambah, ubah, dan nonaktifkan pengguna aplikasi. */
+  | 'users:manage';
 
 const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   admin: [
@@ -39,6 +42,7 @@ const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     'activities:read',
     'activities:create',
     'files:read',
+    'users:manage',
   ],
   validator: [
     'dashboard:read',

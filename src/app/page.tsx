@@ -13,6 +13,7 @@ const DESCRIPTIONS: Record<string, string> = {
   '/upload': 'Unggah mutasi rekening koran (CSV atau Excel) untuk dicatat sebagai transaksi baru.',
   '/event': 'Laporkan event beserta foto dokumentasinya.',
   '/kemitraan': 'Laporkan kerja sama dengan mitra beserta dokumen kesepakatannya.',
+  '/pengguna': 'Tambah pengguna, atur peran dan organnya, atau nonaktifkan akun.',
 };
 
 export default function HomePage() {
