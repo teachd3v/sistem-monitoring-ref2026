@@ -16,7 +16,7 @@ export interface ReferenceData {
 }
 
 export interface AuthInfo {
-  method: 'password' | 'access' | 'dev';
+  method: 'password' | 'dev';
   /** Masih memakai kata sandi sementara dari admin. */
   mustChangePassword: boolean;
   hasPassword: boolean;

@@ -1,6 +1,6 @@
 # Sistem Monitoring - Ramadan EduAction Festival 2026
 
-> Sedang dipindah ke Cloudflare (Workers + D1 + R2 + Access). Lihat [docs/cloudflare.md](docs/cloudflare.md)
+> Sedang dipindah ke Cloudflare (Workers + D1 + R2). Lihat [docs/cloudflare.md](docs/cloudflare.md)
 > untuk cara menjalankan versi baru. Bagian di bawah ini menjelaskan versi lama (Supabase/Vercel).
 
 A full-stack web application designed for monitoring the achievements of fundraising (penghimpunan), events, and partnerships (kemitraan) during the Ramadan EduAction Festival 2026. Data is managed securely with Supabase integration.

@@ -23,13 +23,8 @@ export const SESSION_EXPIRED_EVENT = 'monitoring:session-expired';
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   let response: Response;
-  // Selama masa peralihan dari Cloudflare Access: tanpa header ini Access menjawab sesi habis
-  // dengan redirect ke domain lain, yang diblokir browser dan tampak seperti koneksi putus.
-  // Dengan header ini Access menjawab 401, sehingga pesan "sesi habis" yang tampil.
-  const headers = new Headers(init.headers);
-  headers.set('x-requested-with', 'XMLHttpRequest');
   try {
-    response = await fetch(path, { ...init, headers, credentials: 'same-origin' });
+    response = await fetch(path, { ...init, credentials: 'same-origin' });
   } catch {
     throw new ApiError(0, 'network', 'Tidak bisa terhubung ke server. Periksa koneksi internet lalu coba lagi.');
   }

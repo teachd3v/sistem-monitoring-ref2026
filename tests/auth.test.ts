@@ -1,104 +1,30 @@
-import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from 'jose';
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { normalizeTeamDomain, verifyAccessToken } from '../src/server/auth/access';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { can } from '../src/server/auth/permissions';
 import { getCurrentUser, type AuthEnv } from '../src/server/auth/session';
 import { assertSameOrigin } from '../src/server/request-guard';
 import { migratedDb, type TestD1 } from './support/d1';
 import { seedFixture, users } from './support/fixture';
 
-const TEAM = 'https://tim-contoh.cloudflareaccess.com';
-const AUD = 'aud-contoh';
-
-let privateKey: CryptoKey;
-let jwks: ReturnType<typeof createLocalJWKSet>;
-
-async function token(claims: Record<string, unknown>, options: { audience?: string; issuer?: string; expiresIn?: string } = {}) {
-  return new SignJWT(claims)
-    .setProtectedHeader({ alg: 'RS256', kid: 'k1' })
-    .setIssuer(options.issuer ?? TEAM)
-    .setAudience(options.audience ?? AUD)
-    .setIssuedAt()
-    .setExpirationTime(options.expiresIn ?? '5m')
-    .sign(privateKey);
-}
-
-beforeAll(async () => {
-  const pair = await generateKeyPair('RS256');
-  privateKey = pair.privateKey;
-  jwks = createLocalJWKSet({ keys: [{ ...(await exportJWK(pair.publicKey)), kid: 'k1', alg: 'RS256' }] });
-});
-
-describe('verifyAccessToken', () => {
-  const config = { teamDomain: TEAM, audience: AUD };
-
-  it('mengembalikan email huruf kecil dari token yang sah', async () => {
-    await expect(verifyAccessToken(await token({ email: 'Admin@Example.TEST' }), config, jwks)).resolves.toBe(
-      'admin@example.test',
-    );
-  });
-
-  it.each([
-    ['audience lain', { audience: 'aplikasi-lain' }],
-    ['issuer lain', { issuer: 'https://tim-lain.cloudflareaccess.com' }],
-    ['kedaluwarsa', { expiresIn: '-1m' }],
-  ])('menolak token dengan %s', async (_label, options) => {
-    await expect(verifyAccessToken(await token({ email: 'a@example.test' }, options), config, jwks)).rejects.toMatchObject({
-      code: 'unauthenticated',
-    });
-  });
-
-  it('menolak token tanpa email (mis. service token)', async () => {
-    await expect(verifyAccessToken(await token({}), config, jwks)).rejects.toMatchObject({ code: 'unauthenticated' });
-  });
-
-  it('menolak token sembarang', async () => {
-    await expect(verifyAccessToken('bukan.token.jwt', config, jwks)).rejects.toMatchObject({ code: 'unauthenticated' });
-  });
-
-  it('menormalkan team domain', () => {
-    expect(normalizeTeamDomain('tim-contoh.cloudflareaccess.com/')).toBe(TEAM);
-    expect(normalizeTeamDomain('  ')).toBe('');
-  });
-});
-
-describe('getCurrentUser', () => {
+describe('getCurrentUser tanpa sesi kata sandi', () => {
   let db: TestD1;
-  const env = (overrides: Partial<AuthEnv> = {}): AuthEnv => ({
-    DB: db.asD1(),
-    ACCESS_TEAM_DOMAIN: TEAM,
-    ACCESS_AUD: AUD,
-    ...overrides,
-  });
+  const env = (overrides: Partial<AuthEnv> = {}): AuthEnv => ({ DB: db.asD1(), ...overrides });
   const request = (headers: Record<string, string> = {}) => new Request('https://app.example.test/api/me', { headers });
-  const verify = (email: string) => async () => email;
 
   beforeEach(() => {
     db = migratedDb();
     seedFixture(db);
   });
 
-  it('mencocokkan email Access ke pengguna aktif', async () => {
-    const user = await getCurrentUser(request({ 'cf-access-jwt-assertion': 'x' }), env(), {
-      isDev: false,
-      verify: verify('validator@example.test'),
+  it('menolak request tanpa cookie sesi di produksi, walau DEV_AUTH_EMAIL terisi', async () => {
+    await expect(getCurrentUser(request(), env({ DEV_AUTH_EMAIL: 'admin@example.test' }), { isDev: false })).rejects.toMatchObject({
+      code: 'unauthenticated',
     });
-    expect(user).toEqual(users.validator);
   });
 
-  it('menolak request tanpa token di produksi, walau DEV_AUTH_EMAIL terisi', async () => {
-    await expect(
-      getCurrentUser(request(), env({ DEV_AUTH_EMAIL: 'admin@example.test' }), { isDev: false }),
-    ).rejects.toMatchObject({ code: 'unauthenticated' });
-  });
-
-  it('menolak semua request kalau Access belum dikonfigurasi', async () => {
-    await expect(
-      getCurrentUser(request({ 'cf-access-jwt-assertion': 'x' }), env({ ACCESS_AUD: '' }), {
-        isDev: false,
-        verify: verify('admin@example.test'),
-      }),
-    ).rejects.toMatchObject({ code: 'unauthenticated' });
+  it('tidak lagi mempercayai header token Cloudflare Access', async () => {
+    await expect(getCurrentUser(request({ 'cf-access-jwt-assertion': 'apa-saja' }), env(), { isDev: false })).rejects.toMatchObject({
+      code: 'unauthenticated',
+    });
   });
 
   it('memakai DEV_AUTH_EMAIL hanya di mode dev', async () => {
@@ -106,10 +32,8 @@ describe('getCurrentUser', () => {
     expect(user.role).toBe('admin');
   });
 
-  it.each(['asing@example.test', 'nonaktif@example.test'])('menolak email %s', async email => {
-    await expect(
-      getCurrentUser(request({ 'cf-access-jwt-assertion': 'x' }), env(), { isDev: false, verify: verify(email) }),
-    ).rejects.toMatchObject({ code: 'forbidden' });
+  it.each(['asing@example.test', 'nonaktif@example.test'])('menolak DEV_AUTH_EMAIL %s', async email => {
+    await expect(getCurrentUser(request(), env({ DEV_AUTH_EMAIL: email }), { isDev: true })).rejects.toMatchObject({ code: 'forbidden' });
   });
 });
 
