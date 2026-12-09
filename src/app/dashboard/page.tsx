@@ -4,7 +4,7 @@ import { useId, useRef, useState, useSyncExternalStore } from 'react';
 import { NoAccess } from '@/components/AppShell';
 import { EventPanel, PartnershipPanel } from '@/components/dashboard/ActivityPanels';
 import { DonationPanel, type DonationFilters } from '@/components/dashboard/DonationPanel';
-import { Alert, Button, PageHeader, SelectField, TextField } from '@/components/ui';
+import { Alert, Button, PageHeader, SelectField, TextField, cx } from '@/components/ui';
 import { errorMessage } from '@/lib/api';
 import { downloadPeriodExcel } from '@/lib/export-excel';
 import { formatDate } from '@/lib/format';
@@ -102,6 +102,18 @@ export default function DashboardPage() {
       <PageHeader
         title={`Dashboard ${period.name}`}
         description={`${formatDate(period.startsOn)} – ${formatDate(period.endsOn)}`}
+        // Logo periode aktif sudah ada di header; logo di sini muncul saat melihat periode lain,
+        // dan selalu ikut tercetak karena header aplikasi tidak dicetak.
+        leading={
+          period.logoUrl ? (
+            <img
+              src={period.logoUrl}
+              alt=""
+              height={56}
+              className={cx('h-14 w-auto max-w-40 shrink-0 object-contain', viewingOtherPeriod ? 'block' : 'hidden print:block')}
+            />
+          ) : undefined
+        }
         actions={
           <>
             <Button onClick={exportExcel} busy={exporting.status === 'busy'} busyLabel="Menyiapkan file…">

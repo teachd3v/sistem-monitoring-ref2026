@@ -29,7 +29,9 @@ export type Permission =
   | 'activities:create'
   | 'files:read'
   /** Tambah, ubah, dan nonaktifkan pengguna aplikasi. */
-  | 'users:manage';
+  | 'users:manage'
+  /** Tambah dan ubah periode, termasuk logo dan favicon-nya. */
+  | 'periods:manage';
 
 const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   admin: [
@@ -43,6 +45,7 @@ const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     'activities:create',
     'files:read',
     'users:manage',
+    'periods:manage',
   ],
   validator: [
     'dashboard:read',

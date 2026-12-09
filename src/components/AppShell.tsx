@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 import { ROLE_LABELS, type Permission } from '@/server/auth/permissions';
 import { apiPost, SESSION_EXPIRED_EVENT } from '@/lib/api';
+import { useBranding } from '@/lib/branding';
 import { useSessionState } from '@/lib/session';
 import { ChangePasswordForm } from './ChangePasswordForm';
 import { Alert, Button, LoadingBlock, cx } from './ui';
@@ -17,6 +18,7 @@ export const NAV_ITEMS: { href: string; label: string; permission: Permission | 
   { href: '/event', label: 'Lapor event', permission: 'activities:create' },
   { href: '/kemitraan', label: 'Lapor kemitraan', permission: 'activities:create' },
   { href: '/pengguna', label: 'Pengguna', permission: 'users:manage' },
+  { href: '/periode', label: 'Periode', permission: 'periods:manage' },
 ];
 
 const loginUrl = () => `/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`;
@@ -29,6 +31,7 @@ async function logout() {
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { state, reload } = useSessionState();
+  const branding = useBranding();
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
   const [sessionExpired, setSessionExpired] = useState(false);
@@ -61,11 +64,13 @@ export function AppShell({ children }: { children: ReactNode }) {
       <header className="sticky top-0 z-40 bg-emerald-800 text-white shadow-sm print:hidden">
         <div className="mx-auto flex max-w-7xl items-center gap-4 px-4 py-3 sm:px-6">
           <Link href="/" className="flex min-h-11 items-center gap-2 font-bold tracking-wide">
-            {/* Logo berwarna di latar putih supaya tetap terbaca di header hijau tua. */}
-            <span className="rounded-md bg-white px-1.5 py-1">
-              <img src="/ref-logo.webp" alt="" width={56} height={32} className="block h-8 w-14" />
-            </span>
-            <span>Monitoring REF</span>
+            {/* Logo periode aktif, di latar putih supaya tetap terbaca di header hijau tua. */}
+            {branding?.logoUrl && (
+              <span className="rounded-md bg-white px-1.5 py-1">
+                <img src={branding.logoUrl} alt="" height={32} className="block h-8 w-auto max-w-28 object-contain" />
+              </span>
+            )}
+            <span className="whitespace-nowrap">Monitoring REF</span>
           </Link>
 
           <nav aria-label="Menu utama" className="hidden flex-1 xl:block">
@@ -76,7 +81,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                     href={item.href}
                     aria-current={isActive(item.href) ? 'page' : undefined}
                     className={cx(
-                      'block whitespace-nowrap rounded-md px-3 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-white',
+                      'block whitespace-nowrap rounded-md px-2.5 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-white',
                       isActive(item.href) ? 'bg-emerald-950/60 text-white' : 'text-emerald-50 hover:bg-emerald-700',
                     )}
                   >
@@ -89,7 +94,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
           <div className="ml-auto flex items-center gap-3">
             {signedIn && (
-              <div className="hidden text-right text-xs leading-tight sm:block">
+              <div className="hidden shrink-0 whitespace-nowrap text-right text-xs leading-tight sm:block">
                 <p className="font-semibold">{signedIn.user.displayName}</p>
                 <p className="text-emerald-100">{ROLE_LABELS[signedIn.user.role]}</p>
               </div>

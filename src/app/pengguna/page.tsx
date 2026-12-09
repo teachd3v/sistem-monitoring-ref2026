@@ -166,7 +166,7 @@ export default function UsersPage() {
               </li>
             ))}
           </ul>
-          <div className="hidden overflow-x-auto md:block">
+          <div className="relative hidden overflow-x-auto md:block">
             <table className="w-full min-w-[720px] divide-y divide-slate-200">
               <thead>
                 <tr>

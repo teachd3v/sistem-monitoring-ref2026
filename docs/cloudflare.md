@@ -23,6 +23,8 @@ Paket `next` tidak dipasang: import `next/link`, `next/navigation`, dan `next/fo
 | `/upload` | admin, finance | Upload rekening koran CSV/XLSX: pratinjau, tebakan campaign otomatis, deteksi duplikat, lalu catat |
 | `/event`, `/kemitraan` | semua kecuali validator | Lapor event/kemitraan dengan lampiran; foto diperkecil jadi WebP di browser |
 | `/pengguna` | admin | Tambah pengguna, ubah nama/email/peran/organ, nonaktifkan atau aktifkan lagi. Admin tidak bisa mengubah peran, email, atau status akunnya sendiri |
+| `/periode` | admin | Tambah periode, ubah nama/tanggal/target, upload logo dan favicon per periode. Kelola campaign (tambah, ubah, nonaktifkan, salin dari periode lain) dan target mingguan (isi otomatis per pekan). Jadikan periode aktif (wajib punya campaign aktif; periode lama otomatis tidak aktif, datanya tetap ada) (diolah jadi WebP/PNG lewat Images binding, disimpan di R2 `branding/`). Logo & favicon periode aktif tampil di header, halaman login, dan tab browser; dashboard menampilkan logo periode yang dipilih |
+| `/login`, `/akun` | semua | Login dengan email dan kata sandi; ganti kata sandi sendiri |
 
 File CSV/XLSX dibaca di browser (`read-excel-file`, `csv-parse`) lalu dikirim sebagai JSON;
 server yang memvalidasi, menebak campaign, dan menyimpan. Ekspor Excel dibuat di browser

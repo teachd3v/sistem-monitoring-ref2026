@@ -158,7 +158,7 @@ export default function ValidationPage() {
 
       {data && data.items.length > 0 && (
         <div aria-busy={state.status === 'loading'} className="rounded-xl border border-slate-200 bg-white">
-          <div className="overflow-x-auto">
+          <div className="relative overflow-x-auto">
             <table className="w-full min-w-[860px] divide-y divide-slate-200">
               <thead>
                 <tr>

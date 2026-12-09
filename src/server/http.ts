@@ -62,11 +62,15 @@ export function authed<P = Record<string, string>>(
 }
 
 /** Route tanpa login (mis. login itu sendiri). Tetap dijaga dari request lintas situs. */
-export function publicRoute(handler: (context: { request: Request; db: D1Database }) => Promise<Response>) {
-  return async (request: Request) => {
+export function publicRoute<P = Record<string, string>>(
+  handler: (context: { request: Request; db: D1Database; files: R2Bucket; url: URL }, params: P) => Promise<Response>,
+) {
+  return async (request: Request, segment?: { params: Promise<P> | P }) => {
     try {
       assertSameOrigin(request);
-      return await handler({ request, db: (env as unknown as WorkerEnv).DB });
+      const workerEnv = env as unknown as WorkerEnv;
+      const params = (await segment?.params) ?? ({} as P);
+      return await handler({ request, db: workerEnv.DB, files: workerEnv.FILES, url: new URL(request.url) }, params);
     } catch (error) {
       return errorResponse(error);
     }
