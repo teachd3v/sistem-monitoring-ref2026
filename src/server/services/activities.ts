@@ -28,12 +28,12 @@ function paged<T>(result: { items: T[]; total: number }, page: Page) {
 }
 
 export async function listEventsFor(db: D1Database, user: CurrentUser, query: ActivityQuery, page: Page) {
-  if (!can(user, 'events:read')) throw forbidden();
+  if (!can(user, 'activities:read')) throw forbidden();
   return paged(await listEvents(db, await resolveFilter(db, user, query), page), page);
 }
 
 export async function listPartnershipsFor(db: D1Database, user: CurrentUser, query: ActivityQuery, page: Page) {
-  if (!can(user, 'partnerships:read')) throw forbidden();
+  if (!can(user, 'activities:read')) throw forbidden();
   return paged(await listPartnerships(db, await resolveFilter(db, user, query), page), page);
 }
 

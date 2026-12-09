@@ -131,6 +131,12 @@ describe('assertSameOrigin', () => {
     expect(() => assertSameOrigin(new Request('https://app.example.test/api/me'))).not.toThrow();
   });
 
+  it('meloloskan unggahan multipart dari origin sendiri', () => {
+    expect(() =>
+      assertSameOrigin(post({ origin: 'https://app.example.test', 'content-type': 'multipart/form-data; boundary=x' })),
+    ).not.toThrow();
+  });
+
   it('meloloskan POST JSON dari origin sendiri', () => {
     expect(() =>
       assertSameOrigin(post({ origin: 'https://app.example.test', 'content-type': 'application/json; charset=utf-8' })),

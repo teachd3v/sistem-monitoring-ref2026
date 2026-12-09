@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
+  editTransaction,
   listTransactionsFor,
   markTransactionForReview,
   rejectTransaction,
@@ -166,5 +167,53 @@ describe('review, tolak, dan buka ulang', () => {
     const result = await reopenTransaction(db.asD1(), users.admin, 'tx-1', body, clock);
     expect(result).toMatchObject({ status: 'pending', validatedBy: null, validatedAt: null });
     expect(auditRows()).toEqual([expect.objectContaining({ action: 'transaction.reopen', user_id: users.admin.id })]);
+  });
+});
+
+describe('membatalkan penolakan', () => {
+  it('validator boleh mengembalikan transaksi ditolak ke pending tanpa alasan', async () => {
+    const result = await reopenTransaction(db.asD1(), users.validator, 'tx-rejected', { updatedAt: INITIAL_UPDATED_AT }, clock);
+    expect(result).toMatchObject({ status: 'pending', reviewNote: null });
+  });
+
+  it('transaksi yang belum final tidak perlu dibuka ulang', async () => {
+    await expect(
+      reopenTransaction(db.asD1(), users.admin, 'tx-pending', { updatedAt: INITIAL_UPDATED_AT, reason: 'x' }, clock),
+    ).rejects.toMatchObject({ code: 'conflict' });
+  });
+
+  it('membuka ulang transaksi tervalidasi wajib beralasan', async () => {
+    await expect(reopenTransaction(db.asD1(), users.admin, 'tx-1', { updatedAt: INITIAL_UPDATED_AT }, clock)).rejects.toMatchObject({
+      code: 'invalid_input',
+      details: { reason: 'Wajib diisi.' },
+    });
+  });
+});
+
+describe('editTransaction', () => {
+  const edit = { updatedAt: INITIAL_UPDATED_AT, transactedAt: '2026-02-10T09:30', donorName: 'Budi S', description: 'Transfer', amount: 7500 };
+
+  it('mengoreksi data mutasi dan mencatat perubahan di audit log', async () => {
+    const result = await editTransaction(db.asD1(), users.validator, 'tx-pending', edit, clock);
+    expect(result).toMatchObject({ transactedAt: '2026-02-10 09:30:00', donorName: 'Budi S', amount: 7500, status: 'pending' });
+    const [row] = auditRows() as { action: string; details: string }[];
+    expect(row.action).toBe('transaction.edit');
+    expect(JSON.parse(row.details)).toMatchObject({ amount: { from: 7000, to: 7500 }, donorName: { from: 'Budi 100%', to: 'Budi S' } });
+  });
+
+  it('menolak transaksi final, tanggal di luar periode, dan nominal tidak valid', async () => {
+    await expect(editTransaction(db.asD1(), users.validator, 'tx-1', edit, clock)).rejects.toMatchObject({ code: 'conflict' });
+    await expect(
+      editTransaction(db.asD1(), users.validator, 'tx-pending', { ...edit, transactedAt: '2025-12-31T10:00' }, clock),
+    ).rejects.toMatchObject({ details: { transactedAt: expect.any(String) } });
+    await expect(
+      editTransaction(db.asD1(), users.validator, 'tx-pending', { ...edit, amount: 10.5 }, clock),
+    ).rejects.toMatchObject({ details: { amount: expect.any(String) } });
+  });
+
+  it('finance dan viewer tidak bisa mengedit', async () => {
+    for (const user of [users.finance, users.viewerA]) {
+      await expect(editTransaction(db.asD1(), user, 'tx-pending', edit, clock)).rejects.toMatchObject({ code: 'forbidden' });
+    }
   });
 });

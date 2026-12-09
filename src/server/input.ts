@@ -4,6 +4,16 @@ import { fitsLikeLimit } from './repositories/like';
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 export const MAX_SEARCH_LENGTH = 40;
 
+/**
+ * 'YYYY-MM-DD' yang benar-benar ada di kalender. Date.parse saja tidak cukup:
+ * '2026-02-30' tetap dianggap valid oleh V8.
+ */
+export function isCalendarDate(value: string): boolean {
+  if (!DATE_PATTERN.test(value)) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
 export const DEFAULT_PAGE_SIZE = 25;
 export const MAX_PAGE_SIZE = 100;
 
@@ -15,7 +25,7 @@ export function optionalText(params: URLSearchParams, name: string): string | nu
 export function optionalDate(params: URLSearchParams, name: string): string | null {
   const value = optionalText(params, name);
   if (value === null) return null;
-  if (!DATE_PATTERN.test(value) || Number.isNaN(Date.parse(`${value}T00:00:00Z`))) {
+  if (!isCalendarDate(value)) {
     throw invalidInput('Format tanggal harus YYYY-MM-DD.', { [name]: 'Tanggal tidak valid.' });
   }
   return value;

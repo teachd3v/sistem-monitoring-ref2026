@@ -1,5 +1,12 @@
 export type Role = 'admin' | 'validator' | 'finance' | 'viewer';
 
+export const ROLE_LABELS: Record<Role, string> = {
+  admin: 'Admin',
+  validator: 'Validator',
+  finance: 'Finance',
+  viewer: 'Viewer',
+};
+
 export interface CurrentUser {
   id: string;
   email: string;
@@ -12,29 +19,46 @@ export interface CurrentUser {
 export type Permission =
   | 'dashboard:read'
   | 'transactions:read'
+  | 'transactions:import'
+  | 'transactions:edit'
   | 'transactions:validate'
+  /** Kembalikan transaksi tervalidasi ke pending. Membatalkan penolakan cukup :validate. */
   | 'transactions:reopen'
-  | 'events:read'
-  | 'partnerships:read'
+  | 'activities:read'
+  | 'activities:create'
   | 'files:read';
 
 const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   admin: [
     'dashboard:read',
     'transactions:read',
+    'transactions:import',
+    'transactions:edit',
     'transactions:validate',
     'transactions:reopen',
-    'events:read',
-    'partnerships:read',
+    'activities:read',
+    'activities:create',
     'files:read',
   ],
-  validator: ['dashboard:read', 'transactions:read', 'transactions:validate', 'events:read', 'partnerships:read', 'files:read'],
-  finance: ['dashboard:read', 'transactions:read', 'events:read', 'partnerships:read', 'files:read'],
-  viewer: ['dashboard:read', 'transactions:read', 'events:read', 'partnerships:read', 'files:read'],
+  validator: [
+    'dashboard:read',
+    'transactions:read',
+    'transactions:edit',
+    'transactions:validate',
+    'activities:read',
+    'activities:create',
+    'files:read',
+  ],
+  finance: ['dashboard:read', 'transactions:read', 'transactions:import', 'activities:read', 'activities:create', 'files:read'],
+  viewer: ['dashboard:read', 'transactions:read', 'activities:read', 'activities:create', 'files:read'],
 };
 
 export function can(user: CurrentUser, permission: Permission): boolean {
   return ROLE_PERMISSIONS[user.role].includes(permission);
+}
+
+export function permissionsOf(user: CurrentUser): Permission[] {
+  return [...ROLE_PERMISSIONS[user.role]];
 }
 
 /**

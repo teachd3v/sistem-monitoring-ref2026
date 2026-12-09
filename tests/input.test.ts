@@ -16,7 +16,7 @@ describe('input query', () => {
   it('tanggal harus YYYY-MM-DD yang valid', () => {
     expect(optionalDate(params('from=2026-03-01'), 'from')).toBe('2026-03-01');
     expect(optionalDate(params(''), 'from')).toBeNull();
-    for (const bad of ['01/03/2026', '2026-3-1', '2026-13-01']) {
+    for (const bad of ['01/03/2026', '2026-3-1', '2026-13-01', '2026-02-30', '2025-02-29']) {
       expect(() => optionalDate(params(`from=${bad}`), 'from')).toThrow(expect.objectContaining({ code: 'invalid_input' }));
     }
   });

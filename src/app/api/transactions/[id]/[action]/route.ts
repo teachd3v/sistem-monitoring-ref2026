@@ -2,6 +2,7 @@ import { notFound } from '@/server/errors';
 import { authed, json } from '@/server/http';
 import { readJsonBody } from '@/server/input';
 import {
+  editTransaction,
   markTransactionForReview,
   rejectTransaction,
   reopenTransaction,
@@ -9,6 +10,7 @@ import {
 } from '@/server/services/transactions';
 
 const ACTIONS = {
+  edit: editTransaction,
   validate: validateTransaction,
   review: markTransactionForReview,
   reject: rejectTransaction,

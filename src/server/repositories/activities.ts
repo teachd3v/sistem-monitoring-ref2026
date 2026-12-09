@@ -173,17 +173,21 @@ async function attachmentsFor(
   ownerIds: string[],
 ): Promise<Map<string, AttachmentItem[]>> {
   if (ownerIds.length === 0) return new Map();
-  // Halaman dibatasi maksimal 100 baris, jadi jumlah parameter tetap di bawah batas D1.
-  const placeholders = ownerIds.map(() => '?').join(', ');
-  const { results } = await db
-    .prepare(
-      `SELECT ${ATTACHMENT_COLUMNS}, a.${ownerColumn} AS owner_id
-       FROM attachments a WHERE a.${ownerColumn} IN (${placeholders})
-       ORDER BY a.kind, a.sort_order`,
-    )
-    .bind(...ownerIds)
-    .all<AttachmentRow>();
-  return groupAttachments(results);
+  // D1 membatasi 100 parameter per statement.
+  const chunks: string[][] = [];
+  for (let i = 0; i < ownerIds.length; i += 90) chunks.push(ownerIds.slice(i, i + 90));
+  const results = await db.batch(
+    chunks.map(chunk =>
+      db
+        .prepare(
+          `SELECT ${ATTACHMENT_COLUMNS}, a.${ownerColumn} AS owner_id
+           FROM attachments a WHERE a.${ownerColumn} IN (${chunk.map(() => '?').join(', ')})
+           ORDER BY a.kind, a.sort_order`,
+        )
+        .bind(...chunk),
+    ),
+  );
+  return groupAttachments(results.flatMap(result => result.results as AttachmentRow[]));
 }
 
 export interface StoredFile {

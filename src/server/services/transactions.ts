@@ -1,11 +1,12 @@
 import type { CurrentUser } from '../auth/permissions';
 import { AppError, invalidInput, notFound } from '../errors';
-import { bodyText } from '../input';
+import { bodyText, isCalendarDate } from '../input';
 import type { TransactionStatus } from '../repositories/dashboard';
-import { findPeriod } from '../repositories/periods';
+import { findPeriod, findPeriodById } from '../repositories/periods';
 import { donationTypeExists, findCampaign, organExists } from '../repositories/reference';
 import {
   applyStatusTransition,
+  applyTransactionEdit,
   findTransaction,
   listTransactions,
   type StatusChange,
@@ -73,7 +74,7 @@ function oneOf<T extends string>(body: Record<string, unknown>, name: string, al
   return value as T;
 }
 
-async function loadForChange(db: D1Database, user: CurrentUser, id: string, permission: 'transactions:validate' | 'transactions:reopen') {
+async function loadForChange(db: D1Database, user: CurrentUser, id: string, permission: 'transactions:validate' | 'transactions:edit') {
   if (!can(user, permission)) throw forbidden();
   const transaction = await findTransaction(db, id);
   if (!transaction) throw notFound('Transaksi');
@@ -206,7 +207,10 @@ export async function rejectTransaction(
   });
 }
 
-/** Kembalikan transaksi tervalidasi/ditolak ke pending. Hanya admin. */
+/**
+ * Kembalikan transaksi ke pending. Membatalkan penolakan boleh dilakukan validator;
+ * membuka ulang transaksi tervalidasi hanya admin, dengan alasan wajib.
+ */
 export async function reopenTransaction(
   db: D1Database,
   user: CurrentUser,
@@ -214,15 +218,93 @@ export async function reopenTransaction(
   body: Record<string, unknown>,
   clock: Clock = systemClock,
 ) {
-  const transaction = await loadForChange(db, user, id, 'transactions:reopen');
+  const transaction = await loadForChange(db, user, id, 'transactions:validate');
+  if (transaction.status === 'validated' && !can(user, 'transactions:reopen')) throw forbidden();
+  if (transaction.status !== 'validated' && transaction.status !== 'rejected') {
+    throw new AppError('conflict', 'Transaksi ini belum final, jadi tidak perlu dibuka ulang.');
+  }
   const expectedUpdatedAt = bodyText(body, 'updatedAt', { required: true })!;
-  const reason = bodyText(body, 'reason', { required: true, max: 500 })!;
+  const reason = bodyText(body, 'reason', { required: transaction.status === 'validated', max: 500 });
   return commit(db, user, clock, {
     id,
     expectedUpdatedAt,
-    fromStatuses: ['validated', 'rejected'],
+    fromStatuses: [transaction.status],
     change: { status: 'pending', review_note: null, validated_by: null, validated_at: null },
     action: 'transaction.reopen',
     details: { from: transaction.status, reason },
   });
+}
+
+const LOCAL_DATETIME = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?$/;
+
+/** 'YYYY-MM-DDTHH:MM' (input datetime-local) atau 'YYYY-MM-DD HH:MM:SS' → format simpan. */
+function parseLocalDateTime(value: string): string | null {
+  const match = value.match(LOCAL_DATETIME);
+  if (!match || !isCalendarDate(match[1])) return null;
+  const [hour, minute, second] = [match[2], match[3], match[4] ?? '00'];
+  if (Number(hour) > 23 || Number(minute) > 59 || Number(second) > 59) return null;
+  return `${match[1]} ${hour}:${minute}:${second}`;
+}
+
+/** Koreksi tanggal, donatur, keterangan, atau nominal yang salah terbaca saat upload. */
+export async function editTransaction(
+  db: D1Database,
+  user: CurrentUser,
+  id: string,
+  body: Record<string, unknown>,
+  clock: Clock = systemClock,
+) {
+  const transaction = await loadForChange(db, user, id, 'transactions:edit');
+  if (transaction.status !== 'pending' && transaction.status !== 'review') {
+    throw new AppError('conflict', 'Transaksi yang sudah final tidak bisa diedit. Buka ulang dulu kalau perlu dikoreksi.');
+  }
+  const expectedUpdatedAt = bodyText(body, 'updatedAt', { required: true })!;
+
+  const transactedAt = parseLocalDateTime(bodyText(body, 'transactedAt', { required: true })!);
+  if (!transactedAt) {
+    throw invalidInput('Tanggal transaksi tidak valid.', { transactedAt: 'Isi tanggal dan jam yang benar.' });
+  }
+  const period = await findPeriodById(db, transaction.periodId);
+  const day = transactedAt.slice(0, 10);
+  if (period && (day < period.startsOn || day > period.endsOn)) {
+    throw invalidInput('Tanggal di luar periode kampanye.', {
+      transactedAt: `Harus antara ${period.startsOn} dan ${period.endsOn}.`,
+    });
+  }
+
+  const donorName = bodyText(body, 'donorName', { max: 200 }) ?? '';
+  const description = bodyText(body, 'description', { max: 500 }) ?? '';
+  const amount = body.amount;
+  if (typeof amount !== 'number' || !Number.isSafeInteger(amount) || amount <= 0) {
+    throw invalidInput('Nominal tidak valid.', { amount: 'Isi angka rupiah bulat lebih dari 0.' });
+  }
+
+  const before = {
+    transactedAt: transaction.transactedAt,
+    donorName: transaction.donorName,
+    description: transaction.description,
+    amount: transaction.amount,
+  };
+  const after = { transactedAt, donorName, description, amount };
+  const changed = Object.fromEntries(
+    Object.entries(after)
+      .filter(([key, value]) => before[key as keyof typeof before] !== value)
+      .map(([key, value]) => [key, { from: before[key as keyof typeof before], to: value }]),
+  );
+
+  const now = clock.now();
+  const ok = await applyTransactionEdit(db, {
+    id,
+    expectedUpdatedAt,
+    ...after,
+    now,
+    audit: { id: clock.newId(), userId: user.id, details: changed },
+  });
+  if (!ok) {
+    throw new AppError('conflict', 'Transaksi ini baru saja diubah orang lain. Muat ulang untuk melihat data terbaru.');
+  }
+  const updated = await findTransaction(db, id);
+  if (!updated) throw notFound('Transaksi');
+  const { periodId: _periodId, ...item } = updated;
+  return item;
 }
