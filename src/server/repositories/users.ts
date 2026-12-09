@@ -33,6 +33,10 @@ export interface ManagedUser {
   organ: { id: string; name: string } | null;
   isActive: boolean;
   createdAt: string;
+  /** Sudah punya kata sandi untuk login. */
+  hasPassword: boolean;
+  /** Masih memakai kata sandi sementara dari admin. */
+  mustChangePassword: boolean;
   /** Penanda isi baris saat dibaca, untuk mendeteksi perubahan bersamaan. */
   version: string;
 }
@@ -54,10 +58,13 @@ interface ManagedUserRow {
   organ_name: string | null;
   is_active: number;
   created_at: string;
+  has_password: number;
+  must_change_password: number;
 }
 
 const SELECT_MANAGED = `
-  SELECT u.id, u.email, u.display_name, u.role, u.organ_id, o.name AS organ_name, u.is_active, u.created_at
+  SELECT u.id, u.email, u.display_name, u.role, u.organ_id, o.name AS organ_name, u.is_active, u.created_at,
+         u.password_hash IS NOT NULL AS has_password, u.must_change_password
   FROM users u LEFT JOIN organs o ON o.id = u.organ_id`;
 
 export function userVersion(fields: UserFields): string {
@@ -80,6 +87,8 @@ function toManaged(row: ManagedUserRow): ManagedUser {
     organ: row.organ_id ? { id: row.organ_id, name: row.organ_name ?? '' } : null,
     isActive: fields.isActive,
     createdAt: row.created_at,
+    hasPassword: row.has_password === 1,
+    mustChangePassword: row.must_change_password === 1,
     version: userVersion(fields),
   };
 }

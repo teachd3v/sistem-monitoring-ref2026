@@ -14,6 +14,26 @@ type StatusFilter = 'active' | 'inactive' | 'all';
 const TH = 'px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-600';
 const TD = 'px-3 py-3 align-top text-sm text-slate-800';
 
+/** Hanya muncul kalau ada yang perlu ditindaklanjuti admin. */
+function PasswordBadge({ user }: { user: ManagedUser }) {
+  if (!user.isActive || !user.email) return null;
+  if (!user.hasPassword) {
+    return (
+      <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-900 ring-1 ring-amber-300">
+        <span aria-hidden>!</span>Belum ada kata sandi
+      </span>
+    );
+  }
+  if (user.mustChangePassword) {
+    return (
+      <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700 ring-1 ring-slate-300">
+        <span aria-hidden>…</span>Sandi sementara
+      </span>
+    );
+  }
+  return null;
+}
+
 function ActiveBadge({ active }: { active: boolean }) {
   return (
     <span
@@ -65,7 +85,7 @@ export default function UsersPage() {
     <div className="space-y-6">
       <PageHeader
         title="Pengguna"
-        description="Atur siapa yang bisa masuk dan apa yang boleh mereka lakukan. Pengguna login memakai kode yang dikirim ke emailnya, tanpa kata sandi."
+        description="Atur siapa yang bisa masuk dan apa yang boleh mereka lakukan. Pengguna login dengan email dan kata sandi; buat kata sandi sementara lewat tombol Ubah."
         actions={
           <Button tone="primary" onClick={() => setOpen({ user: null })}>
             Tambah pengguna
@@ -139,6 +159,7 @@ export default function UsersPage() {
                 </div>
                 <p className="flex flex-wrap items-center gap-2 text-slate-700">
                   <ActiveBadge active={item.isActive} />
+                  <PasswordBadge user={item} />
                   {ROLE_LABELS[item.role]}
                   {item.organ && <span className="text-slate-500">· {item.organ.name}</span>}
                 </p>
@@ -173,7 +194,10 @@ export default function UsersPage() {
                       {item.organ ? item.organ.name : <span className="text-slate-500">{item.role === 'finance' ? 'Semua organ' : '–'}</span>}
                     </td>
                     <td className={TD}>
-                      <ActiveBadge active={item.isActive} />
+                      <span className="flex flex-wrap gap-1.5">
+                        <ActiveBadge active={item.isActive} />
+                        <PasswordBadge user={item} />
+                      </span>
                     </td>
                     <td className={`${TD} text-right`}>
                       <Button onClick={() => setOpen({ user: item })} className="whitespace-nowrap">
@@ -190,8 +214,16 @@ export default function UsersPage() {
 
       {open && (
         <UserDialog
+          // Dipasang ulang saat berpindah dari "tambah" ke "ubah" supaya isian dan status simpan mulai bersih.
+          key={open.user?.id ?? 'baru'}
           user={open.user}
           onClose={() => setOpen(null)}
+          onPasswordIssued={reload}
+          onCreated={created => {
+            setOpen({ user: created });
+            setNotice(`${created.displayName} sudah ditambahkan. Buat kata sandi sementaranya di bagian Kata sandi.`);
+            reload();
+          }}
           onDone={message => {
             setOpen(null);
             setNotice(message);

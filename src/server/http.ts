@@ -1,5 +1,5 @@
 import { env } from 'cloudflare:workers';
-import { getCurrentUser, type AuthEnv } from './auth/session';
+import { authenticate, type AuthEnv, type Authentication } from './auth/session';
 import type { CurrentUser } from './auth/permissions';
 import { AppError } from './errors';
 import { assertSameOrigin } from './request-guard';
@@ -11,7 +11,10 @@ export interface RequestContext {
   files: R2Bucket;
   images: ImagesBinding;
   url: URL;
+  auth: Omit<Authentication, 'user'>;
 }
+
+type WorkerEnv = AuthEnv & { FILES: R2Bucket; IMAGES: ImagesBinding };
 
 const NO_STORE = { 'cache-control': 'private, no-store' };
 
@@ -31,22 +34,39 @@ export function errorResponse(error: unknown) {
 }
 
 /**
- * Bungkus route handler: autentikasi lewat Cloudflare Access, lalu ubah error
- * menjadi respons JSON yang konsisten.
+ * Bungkus route handler: autentikasi (sesi kata sandi, atau Cloudflare Access selama
+ * masa peralihan), lalu ubah error menjadi respons JSON yang konsisten. Pengguna dengan
+ * kata sandi sementara hanya boleh memanggil route yang mengizinkannya.
  */
 export function authed<P = Record<string, string>>(
   handler: (context: RequestContext, params: P) => Promise<Response>,
+  options: { allowPendingPasswordChange?: boolean } = {},
 ) {
   return async (request: Request, segment?: { params: Promise<P> | P }) => {
     try {
       assertSameOrigin(request);
-      const workerEnv = env as unknown as AuthEnv & { FILES: R2Bucket; IMAGES: ImagesBinding };
-      const user = await getCurrentUser(request, workerEnv, { isDev: import.meta.env.DEV });
+      const workerEnv = env as unknown as WorkerEnv;
+      const { user, ...auth } = await authenticate(request, workerEnv, { isDev: import.meta.env.DEV });
+      if (auth.mustChangePassword && !options.allowPendingPasswordChange) {
+        throw new AppError('password_change_required', 'Ganti dulu kata sandi sementaramu sebelum memakai aplikasi.');
+      }
       const params = (await segment?.params) ?? ({} as P);
       return await handler(
-        { request, user, db: workerEnv.DB, files: workerEnv.FILES, images: workerEnv.IMAGES, url: new URL(request.url) },
+        { request, user, db: workerEnv.DB, files: workerEnv.FILES, images: workerEnv.IMAGES, url: new URL(request.url), auth },
         params,
       );
+    } catch (error) {
+      return errorResponse(error);
+    }
+  };
+}
+
+/** Route tanpa login (mis. login itu sendiri). Tetap dijaga dari request lintas situs. */
+export function publicRoute(handler: (context: { request: Request; db: D1Database }) => Promise<Response>) {
+  return async (request: Request) => {
+    try {
+      assertSameOrigin(request);
+      return await handler({ request, db: (env as unknown as WorkerEnv).DB });
     } catch (error) {
       return errorResponse(error);
     }
