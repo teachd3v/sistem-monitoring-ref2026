@@ -68,3 +68,6 @@ migration-out/
 
 # Variabel dev lokal Workers
 .dev.vars*
+
+# Pengaturan Claude Code pribadi (izin lokal), jangan di-commit
+.claude/settings.local.json
