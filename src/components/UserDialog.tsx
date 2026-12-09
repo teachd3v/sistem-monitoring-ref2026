@@ -5,6 +5,7 @@ import { ROLE_LABELS, ROLES, type Role } from '@/server/auth/permissions';
 import type { ManagedUser } from '@/server/repositories/users';
 import { ApiError, apiPost, errorMessage } from '@/lib/api';
 import { useSession } from '@/lib/session';
+import { TemporaryPasswordSection } from './TemporaryPassword';
 import { Alert, Button, Dialog, SelectField, TextField } from './ui';
 
 export const ROLE_DESCRIPTIONS: Record<Role, string> = {
@@ -41,11 +42,17 @@ export function UserDialog({
   user,
   onClose,
   onDone,
+  onCreated,
+  onPasswordIssued,
 }: {
   /** null untuk menambah pengguna baru. */
   user: ManagedUser | null;
   onClose: () => void;
   onDone: (message: string) => void;
+  /** Pengguna baru tersimpan; dialog dibuka lagi untuknya supaya admin bisa langsung membuat kata sandi. */
+  onCreated: (created: ManagedUser) => void;
+  /** Daftar dimuat ulang tanpa menutup dialog, supaya kata sandi sementara tetap terlihat. */
+  onPasswordIssued?: () => void;
 }) {
   const { reference, user: me } = useSession();
   const isSelf = user?.id === me.id;
@@ -93,10 +100,8 @@ export function UserDialog({
         await apiPost(`/api/users/${encodeURIComponent(user.id)}`, { ...body, isActive: form.isActive, version: user.version });
         onDone(`Perubahan untuk ${form.displayName.trim()} tersimpan.`);
       } else {
-        await apiPost('/api/users', body);
-        onDone(
-          `${form.displayName.trim()} sudah ditambahkan. Kabari dia untuk membuka ${window.location.origin} dan login dengan email ${form.email.trim().toLowerCase()}.`,
-        );
+        const { user: created } = await apiPost<{ user: ManagedUser }>('/api/users', body);
+        onCreated(created);
       }
     } catch (error) {
       const apiFields = error instanceof ApiError ? error.fields : {};
@@ -113,7 +118,7 @@ export function UserDialog({
     <Dialog
       open
       title={user ? `Ubah ${user.displayName}` : 'Tambah pengguna'}
-      description={user ? undefined : 'Pengguna login memakai kode yang dikirim ke emailnya, tanpa kata sandi.'}
+      description={user ? undefined : 'Setelah disimpan, kamu bisa langsung membuat kata sandi sementaranya.'}
       onClose={onClose}
     >
       <form ref={formRef} onSubmit={onSubmit} noValidate className="space-y-5">
@@ -156,7 +161,7 @@ export function UserDialog({
               ? 'Email akunmu sendiri hanya bisa diubah oleh admin lain.'
               : user && user.email === null
                 ? 'Akun ini dari data lama dan belum punya email. Isi email supaya orangnya bisa login.'
-                : 'Kode login dikirim ke email ini.'
+                : 'Dipakai untuk login.'
           }
           onChange={event => update({ email: event.target.value })}
         />
@@ -231,6 +236,13 @@ export function UserDialog({
             </label>
             {fields.isActive && <p className="mt-1 text-sm font-medium text-red-700">{fields.isActive}</p>}
           </div>
+        )}
+
+        {user && !isSelf && user.email && user.isActive && <TemporaryPasswordSection user={user} onIssued={() => onPasswordIssued?.()} />}
+        {user && !isSelf && (!user.email || !user.isActive) && (
+          <p className="border-t border-slate-200 pt-4 text-sm text-slate-600">
+            {user.email ? 'Aktifkan akun ini dulu' : 'Isi email dan simpan dulu'}, lalu buka lagi untuk membuat kata sandi.
+          </p>
         )}
 
         <div className="sticky -bottom-4 -mx-5 -mb-4 flex flex-col-reverse gap-3 border-t border-slate-200 bg-white px-5 py-4 sm:flex-row sm:justify-end">

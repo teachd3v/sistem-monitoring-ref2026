@@ -4,6 +4,8 @@ export type ErrorCode =
   | 'not_found'
   | 'invalid_input'
   | 'conflict'
+  | 'too_many_requests'
+  | 'password_change_required'
   | 'internal';
 
 const STATUS: Record<ErrorCode, number> = {
@@ -12,6 +14,8 @@ const STATUS: Record<ErrorCode, number> = {
   not_found: 404,
   invalid_input: 400,
   conflict: 409,
+  too_many_requests: 429,
+  password_change_required: 403,
   internal: 500,
 };
 

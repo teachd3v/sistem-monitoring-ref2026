@@ -4,8 +4,9 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 import { ROLE_LABELS, type Permission } from '@/server/auth/permissions';
-import { SESSION_EXPIRED_EVENT } from '@/lib/api';
-import { useSessionState } from '@/lib/session';
+import { apiPost, SESSION_EXPIRED_EVENT } from '@/lib/api';
+import { useSessionState, type AuthInfo } from '@/lib/session';
+import { ChangePasswordForm } from './ChangePasswordForm';
 import { Alert, Button, LoadingBlock, cx } from './ui';
 
 export const NAV_ITEMS: { href: string; label: string; permission: Permission | null }[] = [
@@ -18,8 +19,20 @@ export const NAV_ITEMS: { href: string; label: string; permission: Permission | 
   { href: '/pengguna', label: 'Pengguna', permission: 'users:manage' },
 ];
 
-// Logout Cloudflare Access menghapus sesi login di semua aplikasi tim.
-const LOGOUT_URL = '/cdn-cgi/access/logout';
+// Masa peralihan: pengguna yang masuk lewat Cloudflare Access keluar lewat Access.
+const ACCESS_LOGOUT_URL = '/cdn-cgi/access/logout';
+
+const loginUrl = () => `/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`;
+
+async function logout(method: AuthInfo['method'] | null) {
+  if (method === 'access') {
+    window.location.assign(ACCESS_LOGOUT_URL);
+    return;
+  }
+  // Cookie tetap dihapus server walau request gagal di tengah jalan; halaman login tetap dibuka.
+  await apiPost('/api/auth/logout', {}).catch(() => undefined);
+  window.location.replace('/login');
+}
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { state, reload } = useSessionState();
@@ -33,7 +46,16 @@ export function AppShell({ children }: { children: ReactNode }) {
     return () => window.removeEventListener(SESSION_EXPIRED_EVENT, onExpired);
   }, []);
 
+  useEffect(() => {
+    if (state.status === 'unauthenticated') window.location.replace(loginUrl());
+  }, [state.status]);
+
+  // Halaman login tampil sendiri, tanpa kerangka aplikasi.
+  if (state.status === 'public') return <>{children}</>;
+
   const items = state.status === 'ready' ? NAV_ITEMS.filter(item => !item.permission || state.permissions.includes(item.permission)) : [];
+  const signedIn = state.status === 'ready' || state.status === 'password_change' ? state : null;
+  const authMethod = signedIn?.auth.method ?? null;
   const isActive = (href: string) => (href === '/' ? pathname === '/' : pathname.startsWith(href));
 
   return (
@@ -74,24 +96,44 @@ export function AppShell({ children }: { children: ReactNode }) {
           </nav>
 
           <div className="ml-auto flex items-center gap-3">
-            {state.status === 'ready' && (
+            {signedIn && (
               <div className="hidden text-right text-xs leading-tight sm:block">
-                <p className="font-semibold">{state.user.displayName}</p>
-                <p className="text-emerald-100">{ROLE_LABELS[state.user.role]}</p>
+                <p className="font-semibold">{signedIn.user.displayName}</p>
+                <p className="text-emerald-100">{ROLE_LABELS[signedIn.user.role]}</p>
               </div>
             )}
-            <a href={LOGOUT_URL} className="hidden rounded-md px-3 py-2 text-sm font-medium text-emerald-50 hover:bg-emerald-700 xl:block">
-              Keluar
-            </a>
-            <button
-              type="button"
-              aria-expanded={menuOpen}
-              aria-controls="menu-ponsel"
-              onClick={() => setMenuOpen(open => !open)}
-              className="min-h-11 rounded-md px-4 py-2 text-sm font-medium hover:bg-emerald-700 xl:hidden"
-            >
-              Menu
-            </button>
+            {state.status === 'ready' && (
+              <Link
+                href="/akun"
+                aria-current={isActive('/akun') ? 'page' : undefined}
+                className="hidden min-h-11 items-center rounded-md px-3 text-sm font-medium text-emerald-50 hover:bg-emerald-700 xl:flex"
+              >
+                Akun
+              </Link>
+            )}
+            {signedIn && (
+              <button
+                type="button"
+                onClick={() => logout(authMethod)}
+                className={cx(
+                  'min-h-11 rounded-md px-3 text-sm font-medium text-emerald-50 hover:bg-emerald-700',
+                  state.status === 'ready' && 'hidden xl:block',
+                )}
+              >
+                Keluar
+              </button>
+            )}
+            {state.status === 'ready' && (
+              <button
+                type="button"
+                aria-expanded={menuOpen}
+                aria-controls="menu-ponsel"
+                onClick={() => setMenuOpen(open => !open)}
+                className="min-h-11 rounded-md px-4 py-2 text-sm font-medium hover:bg-emerald-700 xl:hidden"
+              >
+                Menu
+              </button>
+            )}
           </div>
         </div>
 
@@ -111,9 +153,19 @@ export function AppShell({ children }: { children: ReactNode }) {
                 </li>
               ))}
               <li>
-                <a href={LOGOUT_URL} className="block min-h-11 rounded-md px-3 py-2.5 hover:bg-emerald-700">
+                <Link
+                  href="/akun"
+                  onClick={() => setMenuOpen(false)}
+                  aria-current={isActive('/akun') ? 'page' : undefined}
+                  className={cx('block min-h-11 rounded-md px-3 py-2.5', isActive('/akun') ? 'bg-emerald-950/60' : 'hover:bg-emerald-700')}
+                >
+                  Akun
+                </Link>
+              </li>
+              <li>
+                <button type="button" onClick={() => logout(authMethod)} className="block min-h-11 w-full rounded-md px-3 py-2.5 text-left hover:bg-emerald-700">
                   Keluar
-                </a>
+                </button>
               </li>
             </ul>
           </nav>
@@ -123,6 +175,18 @@ export function AppShell({ children }: { children: ReactNode }) {
       <main id="konten" className="mx-auto max-w-7xl px-4 py-6 sm:px-6 print:max-w-none print:p-0">
         <div aria-live="assertive">{sessionExpired && <SessionExpiredNotice />}</div>
         {state.status === 'loading' && <LoadingBlock label="Memuat akun…" />}
+        {state.status === 'unauthenticated' && <LoadingBlock label="Membuka halaman login…" />}
+        {state.status === 'password_change' && (
+          <div className="mx-auto max-w-md space-y-4">
+            <h1 className="text-xl font-bold text-slate-900">Ganti kata sandi sementara</h1>
+            <p className="text-sm text-slate-600">
+              Kamu masuk dengan kata sandi sementara dari admin. Buat kata sandi sendiri dulu sebelum memakai aplikasi. Hanya kamu yang tahu kata sandi barunya.
+            </p>
+            <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+              <ChangePasswordForm askCurrent email={state.user.email} forced onDone={reload} />
+            </div>
+          </div>
+        )}
         {state.status === 'error' && (
           <div className="mx-auto max-w-xl space-y-4">
             <Alert tone="error" title="Kamu belum bisa masuk">
@@ -130,9 +194,9 @@ export function AppShell({ children }: { children: ReactNode }) {
             </Alert>
             <div className="flex gap-2">
               {!sessionExpired && <Button onClick={reload}>Coba lagi</Button>}
-              <a href={LOGOUT_URL} className="inline-flex items-center rounded-lg px-4 text-sm font-semibold text-slate-700 hover:bg-slate-100">
-                Login dengan email lain
-              </a>
+              <Button tone="ghost" onClick={() => logout(null)}>
+                Login dengan akun lain
+              </Button>
             </div>
           </div>
         )}
@@ -143,22 +207,22 @@ export function AppShell({ children }: { children: ReactNode }) {
 }
 
 /**
- * Sesi Cloudflare Access habis. Muat ulang membuka halaman login, tapi isian yang belum
- * tersimpan hilang; login di tab baru membiarkan isian di tab ini tetap ada.
+ * Sesi login habis di tengah pemakaian. Pindah ke halaman login membuang isian yang belum
+ * tersimpan; login di tab baru membiarkan isian di tab ini tetap ada.
  */
 function SessionExpiredNotice() {
   return (
     <div className="mb-6">
       <Alert tone="warning" title="Sesi login sudah habis">
         <p>
-          Muat ulang halaman untuk login lagi. Ada isian yang belum tersimpan?{' '}
-          <a href="/" target="_blank" rel="noopener" className="font-semibold underline">
+          Login lagi untuk melanjutkan. Ada isian yang belum tersimpan?{' '}
+          <a href="/login" target="_blank" rel="noopener" className="font-semibold underline">
             Login di tab baru
           </a>
           , lalu kembali ke sini dan simpan lagi.
         </p>
-        <Button tone="primary" onClick={() => window.location.reload()} className="mt-3">
-          Muat ulang halaman
+        <Button tone="primary" onClick={() => window.location.assign(loginUrl())} className="mt-3">
+          Login lagi
         </Button>
       </Alert>
     </div>

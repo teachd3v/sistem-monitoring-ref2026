@@ -1,6 +1,7 @@
 import { can, ROLES, type CurrentUser, type Role } from '../auth/permissions';
 import { AppError, forbidden, invalidInput, notFound } from '../errors';
 import { bodyText } from '../input';
+import { deleteUserSessionsStatement } from '../repositories/auth';
 import { organExists } from '../repositories/reference';
 import {
   findManagedUser,
@@ -183,6 +184,10 @@ export async function updateUserFor(
   ).catch(mapUniqueEmail);
   if (!ok) {
     throw new AppError('conflict', 'Data pengguna ini baru saja diubah admin lain. Muat ulang untuk melihat data terbaru.');
+  }
+  // Akun dinonaktifkan atau emailnya diganti: sesi login yang sudah ada tidak boleh dipakai lagi.
+  if (!after.isActive || after.email !== before.email) {
+    await deleteUserSessionsStatement(db, id).run();
   }
 
   const updated = await findManagedUser(db, id);
