@@ -232,6 +232,52 @@ export function DailyChart({ data }: { data: { date: string; amount: number; cou
   );
 }
 
+/* ---------- Jumlah kegiatan per pekan (event, kemitraan) ---------- */
+
+export interface WeeklyCountPoint {
+  label: string;
+  startsOn: string;
+  endsOn: string;
+  count: number;
+  participants?: number;
+}
+
+export function WeeklyCountChart({ data, unit, label }: { data: WeeklyCountPoint[]; unit: string; label: string }) {
+  const renderTooltip = ({ active, payload }: TooltipContentProps<number, string>) => {
+    if (!active || !payload?.length) return null;
+    const point = payload[0].payload as WeeklyCountPoint;
+    return (
+      <TooltipBox
+        title={`${point.label} · ${formatDayMonth(point.startsOn)}–${formatDayMonth(point.endsOn)}`}
+        rows={[
+          { label: unit[0].toUpperCase() + unit.slice(1), value: formatNumber(point.count) },
+          ...(point.participants !== undefined ? [{ label: 'Peserta', value: formatNumber(point.participants) }] : []),
+        ]}
+      />
+    );
+  };
+  return (
+    <div className="h-64" role="img" aria-label={`${label}. Lihat tampilan tabel untuk angka lengkap.`}>
+      <ResponsiveContainer width="100%" height="100%">
+        <BarChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }} barCategoryGap={4}>
+          <CartesianGrid stroke={GRID} vertical={false} />
+          <XAxis
+            dataKey="label"
+            tickFormatter={(value: string) => value.replace('Pekan ', 'P')}
+            tick={{ fill: AXIS_TEXT, fontSize: 12 }}
+            tickLine={false}
+            axisLine={{ stroke: GRID }}
+            interval={0}
+          />
+          <YAxis allowDecimals={false} tickFormatter={formatNumber} tick={{ fill: AXIS_TEXT, fontSize: 12 }} tickLine={false} axisLine={false} width={40} />
+          <Tooltip content={renderTooltip} cursor={{ fill: '#f1f5f9' }} />
+          <Bar dataKey="count" fill={SERIES_1} radius={[4, 4, 0, 0]} maxBarSize={40} isAnimationActive={false} />
+        </BarChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
 /* ---------- Peringkat (campaign, organ) ---------- */
 
 /**
@@ -242,18 +288,21 @@ export function RankedBars({
   items,
   label,
   limit = 8,
+  formatValue = formatRupiah,
 }: {
-  items: { name: string; amount: number; count: number }[];
+  items: { name: string; value: number; detail?: string }[];
   label: string;
   limit?: number;
+  /** Format nilai utama; bawaan rupiah. */
+  formatValue?: (value: number) => string;
 }) {
   const [expanded, setExpanded] = useState(false);
-  const max = Math.max(...items.map(item => item.amount), 1);
-  const total = items.reduce((sum, item) => sum + item.amount, 0);
+  const max = Math.max(...items.map(item => item.value), 1);
+  const total = items.reduce((sum, item) => sum + item.value, 0);
   const visible = expanded ? items : items.slice(0, limit);
-  const share = (amount: number) => {
-    const percent = total > 0 ? Math.round((amount / total) * 1000) / 10 : 0;
-    return percent === 0 && amount > 0 ? '<0,1%' : formatPercent(percent);
+  const share = (value: number) => {
+    const percent = total > 0 ? Math.round((value / total) * 1000) / 10 : 0;
+    return percent === 0 && value > 0 ? '<0,1%' : formatPercent(percent);
   };
   return (
     <div>
@@ -265,20 +314,20 @@ export function RankedBars({
                 {item.name}
               </span>
               <span className="shrink-0 tabular text-slate-900">
-                <span className="font-semibold">{formatRupiah(item.amount)}</span>
-                <span className="text-slate-500"> · {share(item.amount)}</span>
+                <span className="font-semibold">{formatValue(item.value)}</span>
+                <span className="text-slate-500"> · {share(item.value)}</span>
               </span>
             </div>
             <div className="mt-1 h-2 rounded-full bg-slate-100" aria-hidden>
               <div
                 className="h-2 rounded-full"
                 style={{
-                  width: `${(item.amount / max) * 100}%`,
+                  width: `${(item.value / max) * 100}%`,
                   background: SERIES_1,
                 }}
               />
             </div>
-            <p className="mt-0.5 text-xs text-slate-500">{formatNumber(item.count)} transaksi</p>
+            {item.detail && <p className="mt-0.5 text-xs text-slate-500">{item.detail}</p>}
           </li>
         ))}
       </ol>

@@ -7,6 +7,8 @@ import { can, forbidden, scopedOrganIdFor } from './access-scope';
 export interface ActivityQuery {
   periodCode?: string | null;
   organId?: string | null;
+  from?: string | null;
+  to?: string | null;
   search?: string | null;
 }
 
@@ -15,7 +17,7 @@ type Page = { page: number; pageSize: number; limit: number; offset: number };
 async function resolveFilter(db: D1Database, user: CurrentUser, query: ActivityQuery) {
   const period = await findPeriod(db, query.periodCode);
   if (!period) throw notFound('Periode');
-  return { periodId: period.id, organId: scopedOrganIdFor(user, query.organId), search: query.search };
+  return { periodId: period.id, organId: scopedOrganIdFor(user, query.organId), from: query.from, to: query.to, search: query.search };
 }
 
 function paged<T>(result: { items: T[]; total: number }, page: Page) {
