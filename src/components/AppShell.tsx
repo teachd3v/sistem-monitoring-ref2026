@@ -2,8 +2,9 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { ROLE_LABELS, type Permission } from '@/server/auth/permissions';
+import { SESSION_EXPIRED_EVENT } from '@/lib/api';
 import { useSessionState } from '@/lib/session';
 import { Alert, Button, LoadingBlock, cx } from './ui';
 
@@ -24,6 +25,13 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { state, reload } = useSessionState();
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [sessionExpired, setSessionExpired] = useState(false);
+
+  useEffect(() => {
+    const onExpired = () => setSessionExpired(true);
+    window.addEventListener(SESSION_EXPIRED_EVENT, onExpired);
+    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, onExpired);
+  }, []);
 
   const items = state.status === 'ready' ? NAV_ITEMS.filter(item => !item.permission || state.permissions.includes(item.permission)) : [];
   const isActive = (href: string) => (href === '/' ? pathname === '/' : pathname.startsWith(href));
@@ -38,8 +46,11 @@ export function AppShell({ children }: { children: ReactNode }) {
       </a>
       <header className="sticky top-0 z-40 bg-emerald-800 text-white shadow-sm print:hidden">
         <div className="mx-auto flex max-w-7xl items-center gap-4 px-4 py-3 sm:px-6">
-          <Link href="/" className="flex items-center gap-2 font-bold tracking-wide">
-            <img src="/ref-logo.jpg" alt="" width={32} height={32} className="rounded-full" />
+          <Link href="/" className="flex min-h-11 items-center gap-2 font-bold tracking-wide">
+            {/* Logo berwarna di latar putih supaya tetap terbaca di header hijau tua. */}
+            <span className="rounded-md bg-white px-1.5 py-1">
+              <img src="/ref-logo.webp" alt="" width={56} height={32} className="block h-8 w-14" />
+            </span>
             <span>Monitoring REF</span>
           </Link>
 
@@ -77,7 +88,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               aria-expanded={menuOpen}
               aria-controls="menu-ponsel"
               onClick={() => setMenuOpen(open => !open)}
-              className="rounded-md px-3 py-2 text-sm font-medium hover:bg-emerald-700 xl:hidden"
+              className="min-h-11 rounded-md px-4 py-2 text-sm font-medium hover:bg-emerald-700 xl:hidden"
             >
               Menu
             </button>
@@ -93,14 +104,14 @@ export function AppShell({ children }: { children: ReactNode }) {
                     href={item.href}
                     onClick={() => setMenuOpen(false)}
                     aria-current={isActive(item.href) ? 'page' : undefined}
-                    className={cx('block rounded-md px-3 py-2.5', isActive(item.href) ? 'bg-emerald-950/60' : 'hover:bg-emerald-700')}
+                    className={cx('block min-h-11 rounded-md px-3 py-2.5', isActive(item.href) ? 'bg-emerald-950/60' : 'hover:bg-emerald-700')}
                   >
                     {item.label}
                   </Link>
                 </li>
               ))}
               <li>
-                <a href={LOGOUT_URL} className="block rounded-md px-3 py-2.5 hover:bg-emerald-700">
+                <a href={LOGOUT_URL} className="block min-h-11 rounded-md px-3 py-2.5 hover:bg-emerald-700">
                   Keluar
                 </a>
               </li>
@@ -110,6 +121,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </header>
 
       <main id="konten" className="mx-auto max-w-7xl px-4 py-6 sm:px-6 print:max-w-none print:p-0">
+        <div aria-live="assertive">{sessionExpired && <SessionExpiredNotice />}</div>
         {state.status === 'loading' && <LoadingBlock label="Memuat akun…" />}
         {state.status === 'error' && (
           <div className="mx-auto max-w-xl space-y-4">
@@ -117,7 +129,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               {state.message}
             </Alert>
             <div className="flex gap-2">
-              <Button onClick={reload}>Coba lagi</Button>
+              {!sessionExpired && <Button onClick={reload}>Coba lagi</Button>}
               <a href={LOGOUT_URL} className="inline-flex items-center rounded-lg px-4 text-sm font-semibold text-slate-700 hover:bg-slate-100">
                 Login dengan email lain
               </a>
@@ -126,6 +138,29 @@ export function AppShell({ children }: { children: ReactNode }) {
         )}
         {state.status === 'ready' && children}
       </main>
+    </div>
+  );
+}
+
+/**
+ * Sesi Cloudflare Access habis. Muat ulang membuka halaman login, tapi isian yang belum
+ * tersimpan hilang; login di tab baru membiarkan isian di tab ini tetap ada.
+ */
+function SessionExpiredNotice() {
+  return (
+    <div className="mb-6">
+      <Alert tone="warning" title="Sesi login sudah habis">
+        <p>
+          Muat ulang halaman untuk login lagi. Ada isian yang belum tersimpan?{' '}
+          <a href="/" target="_blank" rel="noopener" className="font-semibold underline">
+            Login di tab baru
+          </a>
+          , lalu kembali ke sini dan simpan lagi.
+        </p>
+        <Button tone="primary" onClick={() => window.location.reload()} className="mt-3">
+          Muat ulang halaman
+        </Button>
+      </Alert>
     </div>
   );
 }

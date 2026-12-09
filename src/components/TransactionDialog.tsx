@@ -73,7 +73,7 @@ function RadioGroup<T extends string>({
         {(Object.keys(options) as T[]).map(option => (
           <label
             key={option}
-            className="flex cursor-pointer items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-sm has-[:checked]:border-emerald-700 has-[:checked]:bg-emerald-50 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-emerald-700"
+            className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-sm has-[:checked]:border-emerald-700 has-[:checked]:bg-emerald-50 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-emerald-700"
           >
             <input type="radio" name={name} value={option} checked={value === option} onChange={() => onChange(option)} className="accent-emerald-700" />
             {options[option]}

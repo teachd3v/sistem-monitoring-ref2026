@@ -9,6 +9,7 @@ export interface RequestContext {
   user: CurrentUser;
   db: D1Database;
   files: R2Bucket;
+  images: ImagesBinding;
   url: URL;
 }
 
@@ -39,11 +40,11 @@ export function authed<P = Record<string, string>>(
   return async (request: Request, segment?: { params: Promise<P> | P }) => {
     try {
       assertSameOrigin(request);
-      const workerEnv = env as unknown as AuthEnv & { FILES: R2Bucket };
+      const workerEnv = env as unknown as AuthEnv & { FILES: R2Bucket; IMAGES: ImagesBinding };
       const user = await getCurrentUser(request, workerEnv, { isDev: import.meta.env.DEV });
       const params = (await segment?.params) ?? ({} as P);
       return await handler(
-        { request, user, db: workerEnv.DB, files: workerEnv.FILES, url: new URL(request.url) },
+        { request, user, db: workerEnv.DB, files: workerEnv.FILES, images: workerEnv.IMAGES, url: new URL(request.url) },
         params,
       );
     } catch (error) {

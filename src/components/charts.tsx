@@ -40,7 +40,7 @@ export function ChartOrTable({ chart, table, label }: { chart: React.ReactNode; 
             aria-controls={id}
             onClick={() => setView(option)}
             className={
-              'rounded-md px-3 py-1 font-medium focus-visible:outline-2 focus-visible:outline-emerald-700 ' +
+              'min-h-11 rounded-md px-3 py-1 font-medium focus-visible:outline-2 focus-visible:outline-emerald-700 lg:min-h-8 ' +
               (view === option ? 'bg-slate-900 text-white' : 'text-slate-700 hover:bg-slate-100')
             }
           >
@@ -287,7 +287,7 @@ export function RankedBars({
           type="button"
           aria-expanded={expanded}
           onClick={() => setExpanded(value => !value)}
-          className="mt-4 text-sm font-semibold text-emerald-800 underline hover:no-underline focus-visible:outline-2 focus-visible:outline-emerald-700 print:hidden"
+          className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-emerald-800 underline hover:no-underline focus-visible:outline-2 focus-visible:outline-emerald-700 print:hidden"
         >
           {expanded ? 'Tampilkan lebih sedikit' : `Tampilkan semua (${items.length})`}
         </button>

@@ -1,14 +1,21 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { sniffFileKind } from '../src/server/files';
 import { createEvent, createPartnership, leadingCount } from '../src/server/services/activity-create';
+import { openThumbnail, thumbnailKey } from '../src/server/services/activities';
 import { getExportData } from '../src/server/services/export';
 import { migratedDb, type TestD1 } from './support/d1';
 import { ids, seedFixture, users } from './support/fixture';
 
 class FakeBucket {
   objects = new Map<string, { bytes: Uint8Array; contentType?: string }>();
-  async put(key: string, bytes: Uint8Array, options?: { httpMetadata?: { contentType?: string } }) {
-    this.objects.set(key, { bytes, contentType: options?.httpMetadata?.contentType });
+  async put(key: string, bytes: Uint8Array | ArrayBuffer, options?: { httpMetadata?: { contentType?: string } }) {
+    this.objects.set(key, { bytes: new Uint8Array(bytes), contentType: options?.httpMetadata?.contentType });
+    return { httpEtag: `"etag-${key}"` };
+  }
+  async get(key: string) {
+    const item = this.objects.get(key);
+    if (!item) return null;
+    return { body: new Blob([item.bytes.slice().buffer]).stream(), httpEtag: `"etag-${key}"` };
   }
   async delete(keys: string | string[]) {
     for (const key of [keys].flat()) this.objects.delete(key);
@@ -123,5 +130,76 @@ describe('helper', () => {
     expect(sniffFileKind(PDF)).toBe('pdf');
     expect(sniffFileKind(Uint8Array.from([0x50, 0x4b, 0x03, 0x04]), 'pks.docx')).toBe('docx');
     expect(sniffFileKind(Uint8Array.from([0x50, 0x4b, 0x03, 0x04]), 'arsip.zip')).toBeNull();
+  });
+});
+
+/** Images binding tiruan: mencatat jumlah transformasi dan bisa disetel gagal. */
+class FakeImages {
+  calls = 0;
+  fail = false;
+  input(stream: ReadableStream) {
+    return {
+      transform: () => ({
+        output: async () => {
+          this.calls++;
+          await new Response(stream).arrayBuffer();
+          if (this.fail) throw new Error('9412: bukan gambar');
+          return { response: () => new Response(WEBP_THUMB) };
+        },
+      }),
+    };
+  }
+  asBinding() {
+    return this as unknown as ImagesBinding;
+  }
+}
+
+const WEBP_THUMB = Uint8Array.from([0x52, 0x49, 0x46, 0x46, 9, 9]);
+const readAll = async (body: ReadableStream | ArrayBuffer) => new Uint8Array(await new Response(body).arrayBuffer());
+
+describe('openThumbnail', () => {
+  let images: FakeImages;
+  let photoKey: string;
+  let pdfKey: string;
+
+  beforeEach(async () => {
+    images = new FakeImages();
+    const result = await createEvent(db.asD1(), bucket.asR2(), users.viewerA, eventForm({}, [file(JPEG, 'foto.jpg'), file(PDF, 'laporan.pdf')]), clock);
+    const rows = db.sqlite.prepare('SELECT r2_key FROM attachments WHERE event_id = ? ORDER BY sort_order').all(result.id) as { r2_key: string }[];
+    [photoKey, pdfKey] = rows.map(row => row.r2_key);
+  });
+
+  it('membuat foto mini sekali, menyimpannya di R2, lalu memakai ulang', async () => {
+    const first = await openThumbnail(db.asD1(), bucket.asR2(), images.asBinding(), users.admin, photoKey);
+    expect(first.contentType).toBe('image/webp');
+    expect(await readAll(first.body)).toEqual(WEBP_THUMB);
+    expect(bucket.objects.get(thumbnailKey(photoKey))?.contentType).toBe('image/webp');
+
+    const second = await openThumbnail(db.asD1(), bucket.asR2(), images.asBinding(), users.admin, photoKey);
+    expect(await readAll(second.body)).toEqual(WEBP_THUMB);
+    expect(images.calls).toBe(1);
+  });
+
+  it('mengirim berkas asli untuk PDF tanpa transformasi', async () => {
+    const result = await openThumbnail(db.asD1(), bucket.asR2(), images.asBinding(), users.admin, pdfKey);
+    expect(result.contentType).toBe('application/pdf');
+    expect(await readAll(result.body)).toEqual(PDF);
+    expect(images.calls).toBe(0);
+  });
+
+  it('kembali ke foto asli kalau transformasi gagal, tanpa menyimpan foto mini', async () => {
+    images.fail = true;
+    const result = await openThumbnail(db.asD1(), bucket.asR2(), images.asBinding(), users.admin, photoKey);
+    expect(result.contentType).toBe('image/jpeg');
+    expect(await readAll(result.body)).toEqual(JPEG);
+    expect(bucket.objects.has(thumbnailKey(photoKey))).toBe(false);
+  });
+
+  it('menyembunyikan foto organ lain dari viewer dan tidak membuka foto mini lewat key-nya sendiri', async () => {
+    const viewerB = { ...users.viewerA, id: 'u-viewer-b', organId: ids.organB };
+    await expect(openThumbnail(db.asD1(), bucket.asR2(), images.asBinding(), viewerB, photoKey)).rejects.toMatchObject({ code: 'not_found' });
+    await openThumbnail(db.asD1(), bucket.asR2(), images.asBinding(), users.admin, photoKey);
+    await expect(openThumbnail(db.asD1(), bucket.asR2(), images.asBinding(), users.admin, thumbnailKey(photoKey))).rejects.toMatchObject({ code: 'not_found' });
+    expect(images.calls).toBe(1);
   });
 });

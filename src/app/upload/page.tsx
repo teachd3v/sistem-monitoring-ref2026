@@ -200,7 +200,7 @@ export default function UploadPage() {
               disabled={!organId || busy}
               aria-describedby={fileHintId}
               onChange={event => onFile(event.target.files?.[0])}
-              className="rounded-lg border border-slate-300 bg-white text-sm file:mr-3 file:border-0 file:bg-slate-100 file:px-4 file:py-2 file:font-semibold disabled:cursor-not-allowed disabled:opacity-60"
+              className="min-h-11 rounded-lg border border-slate-300 bg-white text-sm file:mr-3 file:min-h-11 file:border-0 file:bg-slate-100 file:px-4 file:py-2 file:font-semibold disabled:cursor-not-allowed disabled:opacity-60"
             />
             <p id={fileHintId} className="text-xs text-slate-600">
               {organId ? 'CSV atau Excel (.xlsx), maksimal 5 MB dan 1.000 baris.' : 'Pilih organ pengunggah dulu.'}
