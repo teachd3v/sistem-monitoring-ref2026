@@ -34,6 +34,9 @@ export interface PartnershipItem {
 export interface ActivityFilter {
   periodId: string;
   organId?: string | null;
+  /** Rentang tanggal inklusif 'YYYY-MM-DD' atas tanggal event/kesepakatan. */
+  from?: string | null;
+  to?: string | null;
   search?: string | null;
 }
 
@@ -64,12 +67,20 @@ function groupAttachments(rows: AttachmentRow[]): Map<string, AttachmentItem[]> 
   return grouped;
 }
 
-function filterClauses(filter: ActivityFilter, alias: string, searchColumn: string) {
+export function filterClauses(filter: ActivityFilter, alias: string, dateColumn: string, searchColumn: string) {
   const clauses = [`${alias}.period_id = ?`];
   const params: unknown[] = [filter.periodId];
   if (filter.organId) {
     clauses.push(`${alias}.organ_id = ?`);
     params.push(filter.organId);
+  }
+  if (filter.from) {
+    clauses.push(`${alias}.${dateColumn} >= ?`);
+    params.push(filter.from);
+  }
+  if (filter.to) {
+    clauses.push(`${alias}.${dateColumn} <= ?`);
+    params.push(filter.to);
   }
   if (filter.search) {
     clauses.push(`${alias}.${searchColumn} LIKE ? ESCAPE '\\'`);
@@ -85,7 +96,7 @@ export async function listEvents(
   filter: ActivityFilter,
   page: { limit: number; offset: number },
 ): Promise<{ items: EventItem[]; total: number }> {
-  const where = filterClauses(filter, 'e', 'name');
+  const where = filterClauses(filter, 'e', 'held_on', 'name');
   const [count, rows] = await db.batch([
     db.prepare(`SELECT COUNT(*) AS total FROM events e WHERE ${where.sql}`).bind(...where.params),
     db
@@ -132,7 +143,7 @@ export async function listPartnerships(
   filter: ActivityFilter,
   page: { limit: number; offset: number },
 ): Promise<{ items: PartnershipItem[]; total: number }> {
-  const where = filterClauses(filter, 'p', 'partner_name');
+  const where = filterClauses(filter, 'p', 'agreed_on', 'partner_name');
   const [count, rows] = await db.batch([
     db.prepare(`SELECT COUNT(*) AS total FROM partnerships p WHERE ${where.sql}`).bind(...where.params),
     db

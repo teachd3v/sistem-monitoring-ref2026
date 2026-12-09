@@ -1,7 +1,7 @@
 import { invalidInput } from '@/server/errors';
 import { MAX_FORM_BYTES } from '@/server/files';
 import { authed, json } from '@/server/http';
-import { optionalText, pagination, searchTerm } from '@/server/input';
+import { dateRange, optionalText, pagination, searchTerm } from '@/server/input';
 import { listEventsFor } from '@/server/services/activities';
 import { createEvent } from '@/server/services/activity-create';
 
@@ -11,7 +11,7 @@ export const GET = authed(async ({ db, user, url }) => {
     await listEventsFor(
       db,
       user,
-      { periodCode: optionalText(params, 'period'), organId: optionalText(params, 'organ'), search: searchTerm(params) },
+      { periodCode: optionalText(params, 'period'), organId: optionalText(params, 'organ'), ...dateRange(params), search: searchTerm(params) },
       pagination(params),
     ),
   );

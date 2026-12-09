@@ -87,11 +87,26 @@ function SearchBox({ value, onChange, label }: { value: string; onChange: (value
   );
 }
 
-function useActivityList<T>(path: string, period: string, organ: string | null) {
+/** Filter dari dashboard: periode, organ, dan rentang tanggal kegiatan. */
+export interface ActivityFilters {
+  period: string;
+  organ: string | null;
+  from: string | null;
+  to: string | null;
+}
+
+function useActivityList<T>(path: string, filters: ActivityFilters) {
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
+  // Filter berubah: kembali ke halaman 1 supaya tidak terjebak di halaman yang sudah tidak ada.
+  const filterKey = JSON.stringify(filters);
+  const [seenFilterKey, setSeenFilterKey] = useState(filterKey);
+  if (seenFilterKey !== filterKey) {
+    setSeenFilterKey(filterKey);
+    setPage(1);
+  }
   const query = useDebounced(search.trim());
-  const { state, reload } = useApi<PagedList<T>>(path, { period, organ, q: query, page, pageSize: 10 });
+  const { state, reload } = useApi<PagedList<T>>(path, { ...filters, q: query, page, pageSize: 10 });
   return {
     state,
     reload,
@@ -108,8 +123,8 @@ function useActivityList<T>(path: string, period: string, organ: string | null) 
 const TH = 'px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-600';
 const TD = 'px-3 py-3 align-top text-sm text-slate-800';
 
-export function EventTable({ period, organ }: { period: string; organ: string | null }) {
-  const list = useActivityList<EventItem>('/api/events', period, organ);
+export function EventTable({ filters }: { filters: ActivityFilters }) {
+  const list = useActivityList<EventItem>('/api/events', filters);
   const data = list.state.data;
   return (
     <div>
@@ -160,8 +175,8 @@ export function EventTable({ period, organ }: { period: string; organ: string | 
   );
 }
 
-export function PartnershipTable({ period, organ }: { period: string; organ: string | null }) {
-  const list = useActivityList<PartnershipItem>('/api/partnerships', period, organ);
+export function PartnershipTable({ filters }: { filters: ActivityFilters }) {
+  const list = useActivityList<PartnershipItem>('/api/partnerships', filters);
   const data = list.state.data;
   return (
     <div>
