@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { ApiError, apiPost, errorMessage } from '@/lib/api';
+import { useBranding } from '@/lib/branding';
 import { Alert, Button, TextField } from '@/components/ui';
 
 /** Hanya path di aplikasi ini (bukan '//domain-lain') supaya tidak bisa dipakai untuk mengalihkan ke situs lain. */
@@ -11,6 +12,7 @@ function safeNext(): string {
 }
 
 export default function LoginPage() {
+  const branding = useBranding();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -44,7 +46,10 @@ export default function LoginPage() {
     <div className="flex min-h-dvh items-center justify-center bg-slate-50 px-4 py-10">
       <main id="konten" className="w-full max-w-sm">
         <div className="mb-6 flex flex-col items-center gap-3 text-center">
-          <img src="/ref-logo.webp" alt="Ramadan EduFest 2026" width={111} height={64} className="h-16 w-auto" />
+          {/* Tinggi dipesan sejak awal supaya form tidak bergeser saat logo selesai dimuat. */}
+          <div className="flex h-16 items-center">
+            {branding?.logoUrl && <img src={branding.logoUrl} alt={branding.name ?? ''} height={64} className="h-16 w-auto max-w-60 object-contain" />}
+          </div>
           <h1 className="text-xl font-bold text-slate-900">Masuk ke Monitoring REF</h1>
         </div>
         <form onSubmit={submit} noValidate className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-xs">

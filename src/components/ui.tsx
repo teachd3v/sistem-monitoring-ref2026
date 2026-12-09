@@ -265,12 +265,26 @@ export function StatusBadge({ status }: { status: keyof typeof STATUS_LABELS }) 
 
 /* ---------- Tata letak ---------- */
 
-export function PageHeader({ title, description, actions }: { title: string; description?: ReactNode; actions?: ReactNode }) {
+export function PageHeader({
+  title,
+  description,
+  actions,
+  leading,
+}: {
+  title: string;
+  description?: ReactNode;
+  actions?: ReactNode;
+  /** Mis. logo periode, di kiri judul. */
+  leading?: ReactNode;
+}) {
   return (
     <div className="flex flex-col gap-3 border-b border-slate-200 pb-5 sm:flex-row sm:items-end sm:justify-between">
-      <div>
+      <div className="flex items-center gap-4">
+        {leading}
+        <div>
         <h1 className="text-2xl font-bold tracking-tight text-slate-900">{title}</h1>
         {description && <p className="mt-1 max-w-3xl text-sm text-slate-600">{description}</p>}
+        </div>
       </div>
       {actions && <div className="flex flex-wrap gap-2 print:hidden">{actions}</div>}
     </div>
